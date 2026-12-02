@@ -1,9 +1,9 @@
 import React from "react";
 import { Question, QUESTION_TYPE_LABELS } from "../types/quiz";
-import { renderMarkdownWithMath } from "../utils/markdownRenderer";
+import { ensureQuestionBlocks, renderInlineRichText } from "../utils/blockRenderer";
 import { getImageSync } from "../utils/imageStore";
 import { getShuffledMatchingRight } from "../utils/matchingHelper";
-import { VideoEmbedList } from "./VideoEmbedList";
+import { BlocksView } from "./BlocksView";
 import {
   Plus,
   Edit2,
@@ -19,6 +19,8 @@ import {
   Layers,
   Check,
   Video,
+  Printer,
+  Globe,
 } from "lucide-react";
 
 interface QuestionCardProps {
@@ -27,6 +29,7 @@ interface QuestionCardProps {
   onEdit?: () => void;
   onDelete?: () => void;
   isSelectedInQuiz?: boolean;
+  isIncompatibleWithQuizMode?: boolean;
 }
 
 export const QuestionCard: React.FC<QuestionCardProps> = ({
@@ -35,10 +38,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   onEdit,
   onDelete,
   isSelectedInQuiz = false,
+  isIncompatibleWithQuizMode = false,
 }) => {
-  const renderedPrompt = React.useMemo(() => {
-    return renderMarkdownWithMath(question.prompt, { showBlankAnswers: true });
-  }, [question.prompt]);
+  const normalized = React.useMemo(() => ensureQuestionBlocks(question), [question]);
 
   const optionLabels = ["A", "B", "C", "D", "E", "F"];
   const isChoiceType =
@@ -105,6 +107,27 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             {QUESTION_TYPE_LABELS[question.type] || question.type}
           </span>
 
+          {/* Modalidad badge */}
+          <span
+            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-1 border ${
+              normalized.modality === "digital"
+                ? "bg-indigo-500/15 text-indigo-300 border-indigo-500/30"
+                : "bg-sky-500/10 text-sky-300 border-sky-500/25"
+            }`}
+            title={
+              normalized.modality === "digital"
+                ? "Solo para Cuestionario Digital (HTML5)"
+                : "Compatible con Examen Físico (Papel) y Digital"
+            }
+          >
+            {normalized.modality === "digital" ? (
+              <Globe className="w-2.5 h-2.5" />
+            ) : (
+              <Printer className="w-2.5 h-2.5" />
+            )}
+            {normalized.modality === "digital" ? "Digital" : "Físico"}
+          </span>
+
           {/* Curso */}
           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30">
             {question.course}
@@ -161,14 +184,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           </div>
         )}
 
-        {/* Enunciado con LaTeX / Tablas / Huecos */}
-        <div
-          className="prose prose-sm max-w-none text-xs leading-relaxed mb-3 break-words text-slate-200 [&>p]:mb-2 [&_img]:max-h-56 [&_img]:rounded-lg [&_img]:my-2 [&_img]:border [&_img]:border-slate-700"
-          dangerouslySetInnerHTML={{ __html: renderedPrompt }}
-        />
-
-        {/* Videos si existen */}
-        <VideoEmbedList videos={question.videos} compact />
+        {/* Enunciado por bloques visuales */}
+        <div className="mb-3">
+          <BlocksView blocks={normalized.blocks} showBlankAnswers compact />
+        </div>
 
         {/* Visualización por tipo */}
         {question.type === "open" && (
@@ -180,7 +199,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         {isChoiceType && (
           <div className={`${layoutClass} mb-3`}>
             {question.options.map((opt, i) => {
-              const renderedOpt = renderMarkdownWithMath(opt.text);
+              const renderedOpt = renderInlineRichText(opt.text);
               const optImg = opt.image
                 ? opt.image.startsWith("imagenes/") || opt.image.startsWith("images/")
                   ? getImageSync(opt.image) || opt.image
@@ -287,15 +306,26 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         {onAddToQuiz && (
           <button
             onClick={onAddToQuiz}
-            disabled={isSelectedInQuiz}
+            disabled={isSelectedInQuiz || isIncompatibleWithQuizMode}
+            title={
+              isIncompatibleWithQuizMode
+                ? "Esta pregunta es solo para Cuestionario Digital (cambia el examen a modo Digital para agregarla)"
+                : undefined
+            }
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-all shrink-0 active:scale-95 ${
-              isSelectedInQuiz
-                ? "bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed"
+              isSelectedInQuiz || isIncompatibleWithQuizMode
+                ? "bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-60"
                 : "bg-sky-600 hover:bg-sky-500 text-white shadow-sm hover:shadow-sky-500/20"
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isSelectedInQuiz ? "En el examen" : "Agregar"}</span>
+            <span>
+              {isSelectedInQuiz
+                ? "En el examen"
+                : isIncompatibleWithQuizMode
+                ? "Solo Digital"
+                : "Agregar"}
+            </span>
           </button>
         )}
       </div>

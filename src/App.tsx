@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useReducer } from "react";
-import { Question, Quiz } from "./types/quiz";
+import { Question, Quiz, QuestionModality, isQuestionCompatibleWithMode } from "./types/quiz";
+import { ensureQuestionBlocks } from "./utils/blockRenderer";
 import { initialQuestions } from "./data/sampleQuestions";
 import { Header } from "./components/Header";
 import { BankPanel } from "./components/BankPanel";
@@ -54,7 +55,7 @@ export function App() {
       const saved = localStorage.getItem("app_tema_visual") as TemaVisual;
       if (saved) return saved;
     } catch {}
-    return "default";
+    return "frailejon";
   });
 
   useEffect(() => {
@@ -96,23 +97,37 @@ export function App() {
   const [questions, setQuestions] = useState<Question[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_BANK);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Question[];
+        return parsed.map(ensureQuestionBlocks);
+      }
     } catch (e) {
       console.error("Error al cargar banco desde localStorage", e);
     }
-    return initialQuestions;
+    return initialQuestions.map(ensureQuestionBlocks);
   });
 
   // 2. Estado del Quiz / Evaluación
   const [quiz, setQuiz] = useState<Quiz>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_QUIZ);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Quiz;
+        return {
+          ...parsed,
+          mode: parsed.mode || "printable",
+          items: (parsed.items || []).map((it) => ({
+            ...it,
+            question: ensureQuestionBlocks(it.question),
+          })),
+        };
+      }
     } catch (e) {
       console.error("Error al cargar evaluación desde localStorage", e);
     }
     return {
       id: `quiz-${Date.now()}`,
+      mode: "printable",
       header: {
         institution: "Nombre de la Institución",
         course: "Física y Matemáticas",
@@ -226,8 +241,26 @@ export function App() {
     setQuestionToDelete(null);
   };
 
+  const [pendingPrintableSwitch, setPendingPrintableSwitch] = useState(false);
+
+  const handleChangeQuizMode = (newMode: QuestionModality) => {
+    if (newMode === "printable") {
+      const hasIncompatible = quiz.items.some(
+        (it) => !isQuestionCompatibleWithMode(it.question, "printable")
+      );
+      if (hasIncompatible) {
+        setPendingPrintableSwitch(true);
+        return;
+      }
+    }
+    setQuiz((prev) => ({ ...prev, mode: newMode }));
+  };
+
   // Operaciones sobre el Quiz
   const handleAddToQuiz = (question: Question) => {
+    if (!isQuestionCompatibleWithMode(question, quiz.mode || "printable")) {
+      return;
+    }
     const alreadyInQuiz = quiz.items.some((it) => it.question.id === question.id);
     if (alreadyInQuiz) {
       setQuiz((prev) => ({
@@ -356,6 +389,7 @@ export function App() {
             }}
             onDeleteQuestion={handleDeleteQuestion}
             quizQuestionIds={quizQuestionIds}
+            quizMode={quiz.mode || "printable"}
             pageSize={pageSize}
           />
         </div>
@@ -376,6 +410,7 @@ export function App() {
         >
           <QuizPanel
             quiz={quiz}
+            onChangeQuizMode={handleChangeQuizMode}
             onUpdateHeader={(newHeader) =>
               setQuiz((prev) => ({ ...prev, header: newHeader }))
             }
@@ -456,6 +491,27 @@ export function App() {
         variant="danger"
         onConfirm={confirmDeleteQuestion}
         onCancel={() => setQuestionToDelete(null)}
+      />
+
+      {/* Diálogo al cambiar a Examen Físico si hay preguntas solo digitales */}
+      <ConfirmDialog
+        isOpen={pendingPrintableSwitch}
+        title="Cambiar a Examen Físico"
+        message="El cuestionario actual contiene preguntas exclusivas para modo Digital (por ejemplo, Videos Interactivos). Si cambias a Examen Físico (Papel), esas preguntas se quitarán del examen."
+        confirmText="Quitar digitales y cambiar"
+        cancelText="Cancelar"
+        variant="info"
+        onConfirm={() => {
+          setQuiz((prev) => ({
+            ...prev,
+            mode: "printable",
+            items: prev.items.filter((it) =>
+              isQuestionCompatibleWithMode(it.question, "printable")
+            ),
+          }));
+          setPendingPrintableSwitch(false);
+        }}
+        onCancel={() => setPendingPrintableSwitch(false)}
       />
     </div>
   );

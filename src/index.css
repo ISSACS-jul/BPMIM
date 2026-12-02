@@ -7,7 +7,6 @@
    ══════════════════════════════════════════════════════════════════════ */
 
 /* 1. TEMA DEFAULT (Oscuro Clásico / Slate & Sky) */
-:root,
 [data-theme="default"] {
   --color-slate-50: 248 250 252;
   --color-slate-100: 241 245 249;
@@ -77,7 +76,8 @@
   --theme-scheme: dark;
 }
 
-/* 3. TEMA FRAILEJÓN NOCTURNO (Oscuro Profundo de Páramo, Salvia y Oro Mate) */
+/* 3. TEMA FRAILEJÓN NOCTURNO (Predeterminado - Oscuro Profundo de Páramo, Salvia y Oro Mate) */
+:root:not([data-theme]),
 [data-theme="frailejon"],
 [data-theme="lotus"] {
   --color-slate-50: 242 246 242;

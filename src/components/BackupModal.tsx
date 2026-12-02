@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Question } from "../types/quiz";
+import { getQuestionPlainText } from "../utils/blockRenderer";
 import { saveFileWithDialog } from "../utils/fileDialog";
 import { createBankZip } from "../utils/zipHandler";
 import { X, FolderOpen, Copy, Check, Database, Archive, Filter, CheckSquare, Square } from "lucide-react";
@@ -251,7 +252,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                         <Square className="w-4 h-4 text-slate-500 shrink-0" />
                       )}
                       <span className="font-mono text-[10px] text-sky-400 shrink-0">#{idx + 1}</span>
-                      <span className="truncate flex-1">{q.prompt.replace(/\n/g, " ").slice(0, 70)}</span>
+                      <span className="truncate flex-1">{getQuestionPlainText(q).replace(/\n/g, " ").slice(0, 70)}</span>
                       <span className="text-[10px] text-slate-400 shrink-0">{q.topic}</span>
                     </button>
                   );

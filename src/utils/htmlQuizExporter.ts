@@ -3,6 +3,7 @@ import { Quiz } from "../types/quiz";
 import { getImageSync } from "./imageStore";
 import { getShuffledMatchingRight } from "./matchingHelper";
 import { parseVideoUrl } from "./markdownRenderer";
+import { ensureQuestionBlocks, blocksToExportText } from "./blockRenderer";
 
 export interface HtmlQuizConfig {
   timerMinutes: number; // 0 para sin límite
@@ -37,13 +38,21 @@ function embedImagesInMarkdown(text: string): string {
 export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
   // Preparar los items del quiz
   const preparedQuestions = quiz.items.map((item, idx) => {
-    const q = item.question;
+    const q = ensureQuestionBlocks(item.question);
     const isChoice =
       q.type === "multiple_choice" ||
       q.type === "multiple_response" ||
       q.type === "true_false";
 
-    let fullPrompt = q.prompt || "";
+    // Extraer videos tanto de bloques como del arreglo legacy
+    const blockVideos = q.blocks
+      .filter((b): b is Extract<typeof b, { type: "video" }> => b.type === "video")
+      .map((b) => b.video);
+    const allVideos = blockVideos.length > 0 ? blockVideos : q.videos || [];
+
+    // Convertir bloques no-video a texto/tablas/imágenes/fórmulas para el visor HTML5
+    const nonVideoBlocks = q.blocks.filter((b) => b.type !== "video");
+    let fullPrompt = blocksToExportText(nonVideoBlocks, { showBlankAnswers: false });
     if (q.type === "stimulus" && q.stimulusTitle) {
       fullPrompt = `**${q.stimulusTitle}**\n\n${fullPrompt}`;
     }
@@ -118,7 +127,7 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
 
     return {
       id: `q_${idx + 1}`,
-      type: isChoice ? "multiple" : "open",
+      type: q.type === "video_quiz" ? "video_quiz" : (isChoice ? "multiple" : "open"),
       text: promptProcessed,
       points: q.type === "stimulus" ? 0 : item.points || 1.0,
       options,
@@ -126,7 +135,7 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
       keywords,
       modelAnswer: !isChoice ? explanationProcessed : "",
       explanation: explanationProcessed,
-      videos: (q.videos || []).map((v) => {
+      videos: allVideos.map((v) => {
         const p = parseVideoUrl(v.url);
         return {
           id: v.id,
@@ -165,6 +174,7 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>${escapeHtml(quiz.header.title)} - Evaluación Interactiva</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -539,6 +549,8 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                 card.className = 'rounded-xl overflow-hidden border border-slate-700 bg-slate-900';
                 const playerBoxId = 'yt-player-' + q.id + '-' + vIdx;
                 const overlayId = 'vid-overlay-' + q.id + '-' + vIdx;
+                const pillsId = 'vid-pills-' + q.id + '-' + vIdx;
+                const errBannerId = 'vid-err-' + q.id + '-' + vIdx;
 
                 let mediaHtml = '';
                 if (v.kind === 'direct') {
@@ -547,15 +559,63 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                     mediaHtml = '<div id="' + playerBoxId + '" class="w-full h-64 bg-black"></div>';
                 }
 
+                const ytHref = v.kind === 'youtube' && v.youtubeId
+                    ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.youtubeId) + (v.playbackScope === 'clip' && v.startSeconds ? '&t=' + Math.floor(v.startSeconds) + 's' : '')
+                    : '';
+
+                const barHtml =
+                    '<div id="' + errBannerId + '" class="hidden px-4 py-3 bg-amber-950/60 border-t border-amber-700/60 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">' +
+                        '<span><i class="fa-solid fa-triangle-exclamation mr-1.5 text-amber-400"></i>YouTube bloqueó la reproducción integrada (común al abrir el archivo HTML directamente desde tu equipo). Ábrelo en YouTube y responde las preguntas abajo.</span>' +
+                    '</div>' +
+                    '<div class="px-3 py-2 bg-slate-950/80 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">' +
+                        '<div id="' + pillsId + '" class="flex flex-wrap items-center gap-1.5"></div>' +
+                        (ytHref
+                            ? '<a href="' + ytHref + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 text-xs font-medium shrink-0"><i class="fa-brands fa-youtube"></i> Abrir en YouTube</a>'
+                            : '') +
+                    '</div>';
+
                 card.innerHTML = mediaHtml +
+                    barHtml +
                     '<div id="' + overlayId + '" class="hidden p-4 bg-slate-950 border-t-2 border-amber-500 space-y-3"></div>';
                 wrap.appendChild(card);
 
                 const triggered = new Set();
-                const cueAnswers = {};
+                if (!userAnswers[q.id] || typeof userAnswers[q.id] !== 'object') {
+                    userAnswers[q.id] = {};
+                }
+                const cueAnswers = userAnswers[q.id];
                 let feedbackShown = false;
                 let currentPlayer = null;
                 let currentVideoEl = null;
+
+                function renderCuePills() {
+                    const pillsWrap = document.getElementById(pillsId);
+                    if (!pillsWrap) return;
+                    const cues = v.cuePoints || [];
+                    if (cues.length === 0) {
+                        pillsWrap.innerHTML = '<span class="text-xs text-slate-400">Video de reproducción continua</span>';
+                        return;
+                    }
+                    pillsWrap.innerHTML = '<span class="text-[11px] uppercase tracking-wider text-slate-400 mr-1">Preguntas:</span>' +
+                        cues.map((cp, ci) => {
+                            const mm = Math.floor(cp.timeSeconds / 60);
+                            const ss = String(Math.floor(cp.timeSeconds % 60)).padStart(2, '0');
+                            const answered = cueAnswers[cp.id] !== undefined;
+                            return '<button type="button" data-cp-idx="' + ci + '" class="cue-pill-btn px-2 py-1 rounded-md text-xs font-medium border transition-colors ' +
+                                (answered
+                                    ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
+                                    : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-500/60') +
+                                '">' + (answered ? '✓ ' : '') + '#' + (ci + 1) + ' · ' + mm + ':' + ss + '</button>';
+                        }).join('');
+                    pillsWrap.querySelectorAll('.cue-pill-btn').forEach(btn => {
+                        btn.onclick = () => {
+                            const ci = Number(btn.getAttribute('data-cp-idx'));
+                            const cp = cues[ci];
+                            if (cp) showCue(cp);
+                        };
+                    });
+                }
+                renderCuePills();
 
                 function showFeedbackSummary() {
                     feedbackShown = true;
@@ -586,11 +646,22 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                     const ss = String(Math.floor(cp.timeSeconds % 60)).padStart(2, '0');
                     let optsHtml = '';
                     if (cp.options && cp.options.length > 0) {
+                        const prevChoice = cueAnswers[cp.id];
                         optsHtml = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="opts-' + cp.id + '">' +
-                            cp.options.map((o, oi) =>
-                                '<button type="button" data-idx="' + oi + '" class="cue-opt-btn p-2 rounded-lg border border-slate-700 bg-slate-900 text-left text-xs text-slate-100">' +
-                                String.fromCharCode(65 + oi) + '. ' + escapeText(o.text) + '</button>'
-                            ).join('') + '</div>';
+                            cp.options.map((o, oi) => {
+                                let cls = 'cue-opt-btn p-2 rounded-lg border text-left text-xs text-slate-100 ';
+                                if (prevChoice === oi) {
+                                    if (v.feedbackMode === 'immediate') {
+                                        cls += o.isCorrect ? 'border-emerald-500 bg-emerald-950/40' : 'border-rose-500 bg-rose-950/40';
+                                    } else {
+                                        cls += 'border-sky-500 bg-sky-900/40';
+                                    }
+                                } else {
+                                    cls += 'border-slate-700 bg-slate-900';
+                                }
+                                return '<button type="button" data-idx="' + oi + '" class="' + cls + '">' +
+                                    String.fromCharCode(65 + oi) + '. ' + escapeText(o.text) + '</button>';
+                            }).join('') + '</div>';
                     }
                     ov.innerHTML =
                         '<div class="text-xs font-bold text-amber-400">⏸ Pausa automática en ' + mm + ':' + ss + '</div>' +
@@ -613,6 +684,7 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                             } else {
                                 btn.classList.add('border-sky-500', 'bg-sky-900/40');
                             }
+                            renderCuePills();
                         };
                     });
 
@@ -654,14 +726,22 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                     const initYt = () => {
                         if (!window.YT || !window.YT.Player) return;
                         const pVars = { rel: 0, modestbranding: 1, playsinline: 1 };
+                        if (window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+                            pVars.origin = window.location.origin;
+                        }
                         if (v.playbackScope === 'clip' && v.startSeconds) pVars.start = Math.floor(v.startSeconds);
                         if (v.playbackScope === 'clip' && v.endSeconds) pVars.end = Math.floor(v.endSeconds);
                         currentPlayer = new window.YT.Player(playerBoxId, {
+                            host: 'https://www.youtube-nocookie.com',
                             videoId: v.youtubeId,
                             width: '100%',
                             height: '100%',
                             playerVars: pVars,
                             events: {
+                                onError: () => {
+                                    const eb = document.getElementById(errBannerId);
+                                    if (eb) eb.classList.remove('hidden');
+                                },
                                 onStateChange: (ev) => {
                                     if (ev.data === 0 && v.feedbackMode === 'at_end' && !feedbackShown) {
                                         showFeedbackSummary();
@@ -705,6 +785,8 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
             const typeTag = document.getElementById('q-type-tag');
             if (q.type === 'multiple') {
                 typeTag.innerHTML = '<i class="fa-solid fa-list-ul mr-1 text-indigo-500"></i> Opción Múltiple';
+            } else if (q.type === 'video_quiz') {
+                typeTag.innerHTML = '<i class="fa-solid fa-circle-play mr-1 text-amber-500"></i> Video Interactivo';
             } else {
                 typeTag.innerHTML = '<i class="fa-solid fa-align-left mr-1 text-emerald-500"></i> Pregunta Abierta';
             }
@@ -733,6 +815,11 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                         '<div class="font-medium text-slate-800 dark:text-slate-100 flex-1 rendered-markdown">' + renderMath(optText) + '</div>';
                     answerArea.appendChild(btn);
                 });
+            } else if (q.type === 'video_quiz') {
+                const totalCues = (q.videos || []).reduce((acc, v) => acc + (v.cuePoints ? v.cuePoints.length : 0), 0);
+                if (totalCues > 0) {
+                    answerArea.innerHTML = '<div class="text-xs text-slate-400 flex items-center gap-2"><i class="fa-solid fa-circle-info text-amber-400"></i><span>Responde las ' + totalCues + ' pregunta(s) que aparecen durante el video (o usa los botones debajo del reproductor).</span></div>';
+                }
             } else {
                 const currentVal = userAnswers[q.id] || '';
                 answerArea.innerHTML = '<div class="space-y-2">' +
@@ -785,6 +872,22 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                     isCorrect,
                     earnedPoints: isCorrect ? Number(q.points) : 0
                 };
+            } else if (q.type === 'video_quiz') {
+                const cueMap = (ans && typeof ans === 'object') ? ans : {};
+                const allCues = (q.videos || []).flatMap(v => v.cuePoints || []).filter(cp => cp.options && cp.options.length > 0);
+                if (allCues.length === 0) {
+                    return { isCorrect: true, earnedPoints: Number(q.points) };
+                }
+                let correctCount = 0;
+                allCues.forEach(cp => {
+                    const sel = cueMap[cp.id];
+                    if (typeof sel === 'number' && cp.options[sel] && cp.options[sel].isCorrect) {
+                        correctCount++;
+                    }
+                });
+                const isCorrect = correctCount === allCues.length;
+                const earnedPoints = Number(((correctCount / allCues.length) * Number(q.points)).toFixed(2));
+                return { isCorrect, earnedPoints };
             } else {
                 const text = (ans || '').trim().toLowerCase();
                 if (!text) return { isCorrect: false, earnedPoints: 0 };
@@ -824,6 +927,25 @@ export function generateHtmlQuiz(quiz: Quiz, config: HtmlQuizConfig): string {
                         '<div class="flex items-start gap-2"><span class="text-slate-500 dark:text-slate-400 shrink-0">Tu respuesta:</span> <div class="' + (evalRes.isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') + '">' + renderMath(userChoice) + '</div></div>' +
                         (!evalRes.isCorrect ? '<div class="flex items-start gap-2"><span class="text-slate-500 dark:text-slate-400 shrink-0">Respuesta correcta:</span> <div class="text-emerald-600 dark:text-emerald-400">' + renderMath(correctChoice) + '</div></div>' : '') +
                         '</div>';
+                } else if (q.type === 'video_quiz') {
+                    const cueMap = (userAnswers[q.id] && typeof userAnswers[q.id] === 'object') ? userAnswers[q.id] : {};
+                    const allCues = (q.videos || []).flatMap(v => v.cuePoints || []);
+                    if (allCues.length > 0) {
+                        detailsHTML = '<div class="mt-3 text-sm space-y-2">' +
+                            allCues.map((cp, ci) => {
+                                const sel = cueMap[cp.id];
+                                const corrIdx = (cp.options || []).findIndex(o => o.isCorrect);
+                                const ok = corrIdx >= 0 && sel === corrIdx;
+                                const ansText = typeof sel === 'number' && cp.options && cp.options[sel] ? cp.options[sel].text : 'Sin responder';
+                                const corrText = corrIdx >= 0 ? cp.options[corrIdx].text : '';
+                                return '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-700">' +
+                                    '<div class="font-medium text-slate-800 dark:text-slate-200">#' + (ci + 1) + ' ' + escapeText(cp.prompt) + '</div>' +
+                                    '<div class="text-xs mt-1 text-slate-500 dark:text-slate-400">Tu respuesta: <strong class="' + (ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') + '">' + escapeText(ansText) + '</strong>' +
+                                    (!ok && corrText ? ' &bull; Correcta: <strong class="text-emerald-600 dark:text-emerald-400">' + escapeText(corrText) + '</strong>' : '') +
+                                    '</div></div>';
+                            }).join('') +
+                            '</div>';
+                    }
                 } else {
                     const userText = userAnswers[q.id] ? escapeText(userAnswers[q.id]) : '<em class="text-slate-400">Sin respuesta escrita</em>';
                     detailsHTML = '<div class="mt-3 text-sm space-y-2">' +

@@ -1,3 +1,5 @@
+export type QuestionModality = "printable" | "digital";
+
 export type QuestionType =
   | "multiple_choice"    // Opción múltiple con única respuesta
   | "multiple_response"  // Opción múltiple con múltiple respuesta
@@ -7,8 +9,8 @@ export type QuestionType =
   | "fill_blanks"        // Completar espacios / oraciones / tablas
   | "numeric"            // Respuesta numérica o cálculo directo
   | "open"               // Respuesta abierta o desarrollo
-  | "video_quiz"         // Pregunta interactiva basada en video con pausas
-  | "stimulus";          // Estímulo compartido (imagen/texto/tabla/video para varias preguntas)
+  | "video_quiz"         // Video interactivo con pausas (Solo Digital)
+  | "stimulus";          // Estímulo compartido (agrupa preguntas hijas)
 
 export type OptionLayout = "grid-2" | "vertical" | "horizontal";
 
@@ -19,12 +21,69 @@ export type OpenSubtype =
   | "hypothetical"
   | "essay";
 
+export type VideoFeedbackMode = "immediate" | "at_timestamp" | "at_end";
+
+export interface VideoCuePoint {
+  id: string;
+  timeSeconds: number;
+  prompt: string;
+  options?: Option[];
+  explanation?: string;
+}
+
+export interface VideoEmbed {
+  id: string;
+  url: string;
+  caption?: string;
+  playbackScope?: "full" | "clip";
+  startSeconds?: number;
+  endSeconds?: number;
+  feedbackMode?: VideoFeedbackMode;
+  feedbackAtSeconds?: number;
+  cuePoints?: VideoCuePoint[];
+}
+
+export interface TableCellData {
+  text: string;
+  isBlank?: boolean;
+}
+
+export type ContentBlock =
+  | {
+      id: string;
+      type: "text";
+      text: string; // Texto plano/enriquecido simple con $...$ inline y {{hueco}}
+    }
+  | {
+      id: string;
+      type: "math";
+      latex: string; // Ecuación centrada estructurada
+    }
+  | {
+      id: string;
+      type: "image";
+      src: string; // Ruta relativa (imagenes/...) o dataURL
+      widthPercent: number; // 25 | 50 | 75 | 100
+      caption?: string;
+    }
+  | {
+      id: string;
+      type: "table";
+      hasHeader?: boolean;
+      rows: TableCellData[][];
+    }
+  | {
+      id: string;
+      type: "video";
+      video: VideoEmbed;
+    };
+
 export interface Option {
-  id: string; // ej: "a", "b", "c", "d"
+  id: string;
   text: string;
   isCorrect: boolean;
-  image?: string; // Ruta relativa (imagenes/...) o dataURL / URL
-  imageWidth?: number; // Porcentaje de ancho de imagen (ej: 50, 80, 100)
+  image?: string;
+  imageWidth?: number;
 }
 
 export interface MatchingPair {
@@ -38,70 +97,53 @@ export interface OrderingItem {
   text: string;
 }
 
-export interface VideoCuePoint {
-  id: string;
-  timeSeconds: number; // Momento exacto de pausa en segundos (ej: 45)
-  prompt: string; // Pregunta que aparece al pausarse el video
-  options?: Option[]; // Opciones opcionales; si está vacío, es pregunta abierta
-  explanation?: string;
-}
-
-export type VideoFeedbackMode = "immediate" | "at_timestamp" | "at_end";
-
-export interface VideoEmbed {
-  id: string;
-  url: string;
-  caption?: string;
-  playbackScope?: "full" | "clip"; // Video completo o solo una parte
-  startSeconds?: number; // Segundo de inicio (si es fragmento)
-  endSeconds?: number; // Segundo de fin (si es fragmento)
-  feedbackMode?: VideoFeedbackMode; // Cuándo mostrar las respuestas correctas
-  feedbackAtSeconds?: number; // Segundo exacto si feedbackMode === "at_timestamp"
-  cuePoints?: VideoCuePoint[]; // Puntos de pausa interactivos con preguntas
-}
-
 export interface Question {
   id: string;
+  modality: QuestionModality; // "printable" (Físico/Papel) o "digital" (Solo Web/Interactivo)
   type: QuestionType;
   course: string;
   topic: string;
   subtopic?: string;
   difficulty: "Fácil" | "Media" | "Difícil";
   tags: string[];
-  prompt: string; // Enunciado en Markdown + LaTeX + Tablas + Huecos {{...}}
 
-  // Opciones (para multiple_choice, multiple_response, true_false)
+  // Nuevo modelo estructurado por bloques visuales
+  blocks: ContentBlock[];
+
+  // Texto resumen opcional (mantenido para compatibilidad/búsqueda rápida)
+  prompt?: string;
+
+  // Opciones (multiple_choice, multiple_response, true_false)
   options: Option[];
-  optionLayout?: OptionLayout; // Distribución de opciones: "grid-2" | "vertical" | "horizontal"
-
-  // Verdadero / Falso
+  optionLayout?: OptionLayout;
   requireJustification?: boolean;
 
-  // Emparejamiento / Relación de columnas
+  // Emparejamiento / Conectar columnas
   matchingPairs?: MatchingPair[];
-  matchingDistractors?: string[]; // Respuestas extra en columna derecha para evitar descarte
-  matchingRightOrder?: { text: string; pairId?: string }[]; // Orden mezclado de la columna B
+  matchingDistractors?: string[];
+  matchingRightOrder?: { text: string; pairId?: string }[];
 
-  // Ordenamiento / Secuenciación (en el orden correcto; al exportar/mostrar se pueden mezclar)
+  // Ordenamiento
   orderingItems?: OrderingItem[];
 
-  // Respuesta numérica / cálculo directo
+  // Respuesta numérica
   numericAnswer?: string;
   numericUnit?: string;
   numericTolerance?: string;
 
-  // Respuesta abierta
+  // Abierta / Desarrollo
   openResponseHeight?: number;
   openSubtype?: OpenSubtype;
 
-  // Estímulo compartido (cuando type === "stimulus")
-  stimulusTitle?: string; // ej: "Responda las siguientes preguntas con base en el texto/imagen:"
-  stimulusRangeNote?: string; // ej: "Preguntas 2 a 5"
+  // Estímulo Compartido
+  stimulusTitle?: string;
+  stimulusRangeNote?: string;
+  childQuestions?: Question[]; // Preguntas hijas agrupadas dentro del estímulo
 
-  // Videos adjuntos
+  // Videos (compatibilidad directa y video_quiz)
   videos?: VideoEmbed[];
 
-  explanation?: string; // Solución / rúbrica / justificación
+  explanation?: string;
   createdAt: string;
 }
 
@@ -115,16 +157,17 @@ export interface QuizHeader {
   showAnswerSheet: boolean;
 }
 
+export interface Quiz {
+  id: string;
+  mode: QuestionModality; // Modalidad del examen que se está armando: Físico o Digital
+  header: QuizHeader;
+  items: QuizItem[];
+}
+
 export interface QuizItem {
   instanceId: string;
   question: Question;
   points: number;
-}
-
-export interface Quiz {
-  id: string;
-  header: QuizHeader;
-  items: QuizItem[];
 }
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
@@ -139,3 +182,17 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   video_quiz: "Video Interactivo",
   stimulus: "Estímulo / Contexto",
 };
+
+export const DIGITAL_ONLY_TYPES: QuestionType[] = ["video_quiz"];
+
+export function isQuestionCompatibleWithMode(
+  q: Question,
+  mode: QuestionModality
+): boolean {
+  if (mode === "digital") return true;
+  if (q.modality === "digital") return false;
+  if (DIGITAL_ONLY_TYPES.includes(q.type)) return false;
+  if (q.blocks?.some((b) => b.type === "video")) return false;
+  if (q.videos && q.videos.length > 0) return false;
+  return true;
+}

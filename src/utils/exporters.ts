@@ -1,6 +1,7 @@
 import { parseImageAlt } from "./imageSize";
 import { Quiz } from "../types/quiz";
 import { getShuffledMatchingRight } from "./matchingHelper";
+import { ensureQuestionBlocks, blocksToExportText } from "./blockRenderer";
 import { saveAs } from "file-saver";
 import {
   Document,
@@ -245,7 +246,8 @@ export function generateLatexCode(quiz: Quiz, mode: "exam" | "solutions" = "exam
 
   let qNum = 0;
   quiz.items.forEach((item) => {
-    const q = item.question;
+    const q = ensureQuestionBlocks(item.question);
+    const promptText = blocksToExportText(q.blocks, { showBlankAnswers: isSolutions });
     if (q.type !== "stimulus") qNum += 1;
 
     const videoNotes =
@@ -262,10 +264,10 @@ export function generateLatexCode(quiz: Quiz, mode: "exam" | "solutions" = "exam
           q.stimulusRangeNote ? ` (${formatLatexBody(q.stimulusRangeNote)})` : ""
         }}\\\\[4pt]\n`;
       }
-      tex += `${formatLatexBody(q.prompt)}${videoNotes}\n\\end{tcolorbox}\n\\vspace{6pt}\n\n`;
+      tex += `${formatLatexBody(promptText)}${videoNotes}\n\\end{tcolorbox}\n\\vspace{6pt}\n\n`;
     } else if (q.type === "open") {
       const height = q.openResponseHeight ? `${q.openResponseHeight}cm` : "3.5cm";
-      tex += `\\preguntaAbierta{${formatLatexBody(q.prompt)}${videoNotes}}{${height}}\n\n`;
+      tex += `\\preguntaAbierta{${formatLatexBody(promptText)}${videoNotes}}{${height}}\n\n`;
 
       if (isSolutions && q.explanation) {
         tex += `{\\footnotesize\\color{azulprincipal}\\textbf{Criterio/Solución Pregunta ${qNum}:} ${formatLatexBody(q.explanation)}}\n\\vspace{8pt}\n\n`;
@@ -289,32 +291,27 @@ export function generateLatexCode(quiz: Quiz, mode: "exam" | "solutions" = "exam
         rowsTex.push(`  ${leftPart} \\hfill ${ansBox} \\quad ${rightPart}`);
       }
       const pairsTex = rowsTex.join(" \\\\\n");
-      tex += `\\preguntaAbierta{${formatLatexBody(q.prompt)}${videoNotes}\\\\[6pt]\n${pairsTex}}{1.2cm}\n\n`;
+      tex += `\\preguntaAbierta{${formatLatexBody(promptText)}${videoNotes}\\\\[6pt]\n${pairsTex}}{1.2cm}\n\n`;
     } else if (q.type === "ordering" && q.orderingItems) {
       const stepsTex = q.orderingItems
         .map((o) => `  [ \\quad ] ${formatLatexBody(o.text)}`)
         .join(" \\\\\n");
-      tex += `\\preguntaAbierta{${formatLatexBody(q.prompt)}${videoNotes}\\\\[6pt]\n${stepsTex}}{1.2cm}\n\n`;
+      tex += `\\preguntaAbierta{${formatLatexBody(promptText)}${videoNotes}\\\\[6pt]\n${stepsTex}}{1.2cm}\n\n`;
     } else if (q.type === "numeric" || q.type === "fill_blanks") {
-      const promptFmt = formatLatexBody(
-        q.prompt.replace(/\{\{([^}]+?)\}\}/g, (_, ans) =>
-          isSolutions ? `\\underline{\\textbf{${ans}}}` : `\\underline{\\hspace{2.5cm}}`
-        )
-      );
       const ansLine =
         q.type === "numeric"
           ? `\\\\[6pt]\\textbf{Respuesta:} ${
               isSolutions ? `${q.numericAnswer || ""} ${q.numericUnit || ""}` : "\\underline{\\hspace{3cm}} " + (q.numericUnit || "")
             }`
           : "";
-      tex += `\\preguntaAbierta{${promptFmt}${videoNotes}${ansLine}}{1.2cm}\n\n`;
+      tex += `\\preguntaAbierta{${formatLatexBody(promptText)}${videoNotes}${ansLine}}{1.2cm}\n\n`;
     } else {
       const optA = q.options[0]?.text || "";
       const optB = q.options[1]?.text || "";
       const optC = q.options[2]?.text || "";
       const optD = q.options[3]?.text || "";
 
-      tex += `\\preguntaMC{${formatLatexBody(q.prompt)}${videoNotes}}
+      tex += `\\preguntaMC{${formatLatexBody(promptText)}${videoNotes}}
   {${formatLatexBody(optA)}}{${formatLatexBody(optB)}}
   {${formatLatexBody(optC)}}{${formatLatexBody(optD)}}\n\n`;
 
@@ -451,7 +448,8 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
 
   let wordQNum = 0;
   quiz.items.forEach((item) => {
-    const q = item.question;
+    const q = ensureQuestionBlocks(item.question);
+    const wordPromptText = blocksToExportText(q.blocks, { showBlankAnswers: isSolutions });
     const isStimulus = q.type === "stimulus";
     if (!isStimulus) wordQNum += 1;
 
@@ -468,7 +466,7 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
                 color: "B08D57",
               }),
               new TextRun({
-                text: cleanWordText(q.prompt),
+                text: cleanWordText(wordPromptText),
                 size: 22,
               }),
             ]
@@ -486,11 +484,7 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
                 color: "718096",
               }),
               new TextRun({
-                text: cleanWordText(
-                  q.prompt.replace(/\{\{([^}]+?)\}\}/g, (_, ans) =>
-                    isSolutions ? `[${ans}]` : "__________"
-                  )
-                ),
+                text: cleanWordText(wordPromptText),
                 size: 22,
               }),
             ],

@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Quiz, QUESTION_TYPE_LABELS } from "../types/quiz";
-import { renderMarkdownWithMath } from "../utils/markdownRenderer";
+import { Quiz, QuestionModality, QUESTION_TYPE_LABELS } from "../types/quiz";
+import { ensureQuestionBlocks, renderInlineRichText } from "../utils/blockRenderer";
 import { getImageSync } from "../utils/imageStore";
 import { getShuffledMatchingRight } from "../utils/matchingHelper";
-import { VideoEmbedList } from "./VideoEmbedList";
+import { BlocksView } from "./BlocksView";
 import {
   FileText,
   FileCode,
@@ -22,6 +22,7 @@ import {
 
 interface QuizPanelProps {
   quiz: Quiz;
+  onChangeQuizMode: (mode: QuestionModality) => void;
   onUpdateHeader: (newHeader: Quiz["header"]) => void;
   onRemoveItem: (instanceId: string) => void;
   onMoveItem: (index: number, direction: "up" | "down") => void;
@@ -36,6 +37,7 @@ interface QuizPanelProps {
 
 export const QuizPanel: React.FC<QuizPanelProps> = ({
   quiz,
+  onChangeQuizMode,
   onUpdateHeader,
   onRemoveItem,
   onMoveItem,
@@ -86,9 +88,49 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
   );
 
   const isSolutions = previewMode === "solutions";
+  const quizMode: QuestionModality = quiz.mode || "printable";
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-slate-900">
+      {/* ── Selector de Modalidad del Examen (Físico vs Digital) ── */}
+      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border-b border-slate-750 shrink-0">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+            Modalidad:
+          </span>
+          <button
+            type="button"
+            onClick={() => onChangeQuizMode("printable")}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border font-semibold transition-all ${
+              quizMode === "printable"
+                ? "bg-sky-600 border-sky-500 text-white shadow-sm"
+                : "bg-slate-850 border-slate-700 text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Examen Físico (Papel)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeQuizMode("digital")}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg border font-semibold transition-all ${
+              quizMode === "digital"
+                ? "bg-indigo-600 border-indigo-500 text-white shadow-sm"
+                : "bg-slate-850 border-slate-700 text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Cuestionario Digital (HTML5)</span>
+          </button>
+        </div>
+
+        <span className="text-[11px] text-slate-400">
+          {quizMode === "printable"
+            ? "Solo preguntas imprimibles (PDF, Word, Hoja de Respuestas)"
+            : "Admite videos interactivos y recursos digitales"}
+        </span>
+      </div>
+
       {/* ── Barra superior de herramientas ── */}
       <div className="p-3 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-slate-850 border-b border-slate-750">
         <div className="flex items-center space-x-2">
@@ -346,15 +388,13 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
         ) : (
           numberedItems.map(({ item, index, questionNumber }) => {
             const q = item.question;
+            const normalized = ensureQuestionBlocks(q);
             const isStimulus = q.type === "stimulus";
             const isOpenType = q.type === "open";
             const isChoiceType =
               q.type === "multiple_choice" ||
               q.type === "multiple_response" ||
               q.type === "true_false";
-            const renderedPrompt = renderMarkdownWithMath(q.prompt, {
-              showBlankAnswers: isSolutions,
-            });
 
             const layoutClass =
               q.optionLayout === "horizontal"
@@ -444,14 +484,10 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                   </div>
                 </div>
 
-                {/* Enunciado con KaTeX / Tablas / Huecos */}
-                <div
-                  className="prose prose-sm max-w-none text-xs text-slate-200 leading-relaxed font-normal mb-4"
-                  dangerouslySetInnerHTML={{ __html: renderedPrompt }}
-                />
-
-                {/* Videos adjuntos */}
-                <VideoEmbedList videos={q.videos} />
+                {/* Enunciado por bloques visuales */}
+                <div className="mb-4">
+                  <BlocksView blocks={normalized.blocks} showBlankAnswers={isSolutions} />
+                </div>
 
                 {/* Tipo Abierta */}
                 {isOpenType && (
@@ -471,7 +507,7 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                   <div className="space-y-2.5">
                     <div className={layoutClass}>
                       {q.options.map((opt, optIdx) => {
-                        const renderedOpt = renderMarkdownWithMath(opt.text);
+                        const renderedOpt = renderInlineRichText(opt.text);
                         const highlightCorrect = isSolutions && opt.isCorrect;
                         const optImg = opt.image
                           ? opt.image.startsWith("imagenes/") || opt.image.startsWith("images/")
@@ -629,9 +665,9 @@ export const QuizPanel: React.FC<QuizPanelProps> = ({
                       {isOpenType ? "Criterio de Evaluación / Solución: " : "Solución / Justificación: "}
                     </span>
                     <div
-                      className="inline [&>p]:inline"
+                      className="inline"
                       dangerouslySetInnerHTML={{
-                        __html: renderMarkdownWithMath(q.explanation),
+                        __html: renderInlineRichText(q.explanation),
                       }}
                     />
                   </div>

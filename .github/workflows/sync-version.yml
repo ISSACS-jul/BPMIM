@@ -1,0 +1,44 @@
+name: Sync App Version
+
+on:
+  push:
+    paths:
+      - VERSION
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-version:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Sync version from VERSION file
+        run: node scripts/sync-version.mjs
+
+      - name: Commit and push updated version files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            APP_VERSION="$(tr -d '[:space:]' < VERSION | sed 's/^[vV]//')"
+            git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+            [ -f package-lock.json ] && git add package-lock.json || true
+            [ -f src-tauri/Cargo.lock ] && git add src-tauri/Cargo.lock || true
+            git commit -m "chore: sync app version to ${APP_VERSION} [skip ci]"
+            git push
+          else
+            echo "No version changes to commit."
+          fi

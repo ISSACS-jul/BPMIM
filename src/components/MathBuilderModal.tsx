@@ -1,6 +1,29 @@
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import katex from "katex";
-import { X, Check, Sigma, Eraser, ChevronDown, ChevronUp, ArrowLeft, ArrowRight } from "lucide-react";
+import {
+  MathList,
+  MathCursor,
+  charNode,
+  nextMathId,
+  mathListToLatex,
+  latexToMathList,
+  insertNodesAtCursor,
+  deleteBeforeCursor,
+  moveCursor,
+  getListAtPath,
+  updateListAtPath,
+} from "../utils/mathAst";
+import { VisualMathField } from "./VisualMathField";
+import {
+  X,
+  Check,
+  Sigma,
+  Eraser,
+  ChevronDown,
+  ChevronUp,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 
 interface MathBuilderModalProps {
   isOpen: boolean;
@@ -13,66 +36,8 @@ interface MathBuilderModalProps {
 interface SymbolabTile {
   preview: string;
   title: string;
-  /** LaTeX snippet using `{|}` for cursor placement or `{SEL}` for wrapped selection */
-  snippet: string;
+  action: () => void;
 }
-
-const SYMBOLAB_ROW_1: SymbolabTile[] = [
-  { preview: "x^2", title: "Al cuadrado", snippet: "{SEL}^{2}" },
-  { preview: "x^{\\square}", title: "Potencia", snippet: "{SEL}^{{|}}" },
-  { preview: "\\log_{\\square}", title: "Logaritmo", snippet: "\\log_{{|}}()" },
-  { preview: "\\sqrt{\\square}", title: "Raíz cuadrada", snippet: "\\sqrt{{|}}" },
-  { preview: "\\sqrt[\\square]{\\square}", title: "Raíz n-ésima", snippet: "\\sqrt[{|}]{}" },
-  { preview: "\\le", title: "Menor o igual", snippet: "\\le " },
-  { preview: "\\ge", title: "Mayor o igual", snippet: "\\ge " },
-  { preview: "\\frac{\\square}{\\square}", title: "Fracción", snippet: "\\frac{{|}}{}" },
-  { preview: "\\cdot", title: "Multiplicación", snippet: "\\cdot " },
-  { preview: "\\div", title: "División", snippet: "\\div " },
-  { preview: "x^{\\circ}", title: "Grados", snippet: "^{\\circ}" },
-  { preview: "\\pi", title: "Pi", snippet: "\\pi" },
-];
-
-const SYMBOLAB_ROW_2: SymbolabTile[] = [
-  { preview: "(\\square)'", title: "Derivada prima", snippet: "({|})'" },
-  { preview: "\\frac{d}{dx}", title: "Derivada d/dx", snippet: "\\frac{d}{dx}({|})" },
-  { preview: "\\frac{\\partial}{\\partial x}", title: "Derivada parcial", snippet: "\\frac{\\partial}{\\partial x}({|})" },
-  { preview: "\\int", title: "Integral", snippet: "\\int {|}\\,dx" },
-  { preview: "\\int_{\\square}^{\\square}", title: "Integral definida", snippet: "\\int_{{|}}^{} \\,dx" },
-  { preview: "\\lim", title: "Límite", snippet: "\\lim_{{|}\\to 0} " },
-  { preview: "\\sum", title: "Sumatoria", snippet: "\\sum_{{|}=1}^{n} " },
-  { preview: "\\infty", title: "Infinito", snippet: "\\infty" },
-  { preview: "\\theta", title: "Theta", snippet: "\\theta" },
-  { preview: "(f\\circ g)", title: "Composición", snippet: "(f\\circ g)({|})" },
-  { preview: "f(x)", title: "Función f(x)", snippet: "f({|})" },
-  {
-    preview: "\\begin{pmatrix} \\square & \\square \\\\ \\square & \\square \\end{pmatrix}",
-    title: "Matriz 2×2",
-    snippet: "\\begin{pmatrix} {|} &  \\\\  &  \\end{pmatrix}",
-  },
-];
-
-const EXTRA_TILES: SymbolabTile[] = [
-  { preview: "x_{\\square}", title: "Subíndice", snippet: "{SEL}_{{|}}" },
-  { preview: "\\pm", title: "Más / Menos", snippet: "\\pm " },
-  { preview: "\\neq", title: "Diferente", snippet: "\\neq " },
-  { preview: "\\approx", title: "Aproximado", snippet: "\\approx " },
-  { preview: "\\times", title: "Por (×)", snippet: "\\times " },
-  { preview: "\\vec{v}", title: "Vector", snippet: "\\vec{{|}}" },
-  { preview: "\\Delta", title: "Delta", snippet: "\\Delta " },
-  { preview: "\\alpha", title: "Alfa", snippet: "\\alpha" },
-  { preview: "\\beta", title: "Beta", snippet: "\\beta" },
-  { preview: "\\mu", title: "Mu", snippet: "\\mu" },
-  { preview: "\\Omega", title: "Ohmios (Ω)", snippet: "\\Omega" },
-  { preview: "\\implies", title: "Entonces (⇒)", snippet: "\\implies " },
-  {
-    preview: "\\begin{cases} \\square \\\\ \\square \\end{cases}",
-    title: "Sistema de ecuaciones",
-    snippet: "\\begin{cases} {|} \\\\  \\end{cases}",
-  },
-  { preview: "\\text{m/s}", title: "m/s", snippet: "\\,\\text{m/s}" },
-  { preview: "\\text{m/s}^2", title: "m/s²", snippet: "\\,\\text{m/s}^2" },
-  { preview: "|x|", title: "Valor absoluto", snippet: "|{|}|" },
-];
 
 export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
   isOpen,
@@ -81,94 +46,417 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
   initialLatex = "",
   initialBlockMode = false,
 }) => {
-  const [latex, setLatex] = useState(initialLatex);
+  const [root, setRoot] = useState<MathList>([]);
+  const [cursor, setCursor] = useState<MathCursor>({ path: [], index: 0 });
   const [displayMode, setDisplayMode] = useState<"inline" | "block">(
     initialBlockMode ? "block" : "inline"
   );
   const [showMoreTiles, setShowMoreTiles] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setLatex(initialLatex);
+      const parsed = initialLatex ? latexToMathList(initialLatex) : [];
+      setRoot(parsed);
+      setCursor({ path: [], index: parsed.length });
       setDisplayMode(initialBlockMode ? "block" : "inline");
-      setTimeout(() => inputRef.current?.focus(), 60);
+      setTimeout(() => fieldRef.current?.focus(), 60);
     }
   }, [isOpen, initialLatex, initialBlockMode]);
 
-  const insertTileAtCursor = (tile: SymbolabTile) => {
-    const el = inputRef.current;
-    const start = el?.selectionStart ?? latex.length;
-    const end = el?.selectionEnd ?? latex.length;
-    const selected = latex.slice(start, end);
+  const applyInsert = (
+    nodes: Parameters<typeof insertNodesAtCursor>[2],
+    focusInside?: { nodeId: string; slot: string }
+  ) => {
+    const res = insertNodesAtCursor(root, cursor, nodes, focusInside);
+    setRoot(res.root);
+    setCursor(res.cursor);
+    setTimeout(() => fieldRef.current?.focus(), 0);
+  };
 
-    let snippet = tile.snippet;
-    if (snippet.includes("{SEL}")) {
-      snippet = snippet.replace("{SEL}", selected || "");
-    }
-
-    const cursorMarker = "{|}";
-    const markerIdx = snippet.indexOf(cursorMarker);
-    const cleanSnippet = snippet.replace(cursorMarker, "");
-
-    const next = latex.slice(0, start) + cleanSnippet + latex.slice(end);
-    setLatex(next);
-
-    const newCursorPos =
-      markerIdx !== -1 ? start + markerIdx : start + cleanSnippet.length;
-
-    setTimeout(() => {
-      if (el) {
-        el.focus();
-        el.setSelectionRange(newCursorPos, newCursorPos);
+  const insertFractionSmart = () => {
+    const list = getListAtPath(root, cursor.path) || [];
+    // Si hay caracteres simples justo antes del cursor (ej. "1" o "x"), moverlos al numerador
+    let takeCount = 0;
+    for (let k = cursor.index - 1; k >= 0; k--) {
+      const n = list[k];
+      if (
+        n.type === "char" &&
+        /[a-zA-Z0-9.]/.test(n.value)
+      ) {
+        takeCount++;
+      } else {
+        break;
       }
-    }, 0);
-  };
-
-  // Saltar al siguiente/anterior espacio `{}` en la fórmula
-  const jumpBracketSlot = (direction: 1 | -1) => {
-    const el = inputRef.current;
-    if (!el) return;
-    const pos = el.selectionStart ?? 0;
-    if (direction === 1) {
-      const nextBrace = latex.indexOf("{", pos);
-      const target = nextBrace !== -1 ? nextBrace + 1 : latex.length;
-      el.focus();
-      el.setSelectionRange(target, target);
-    } else {
-      const prevBrace = latex.lastIndexOf("{", Math.max(0, pos - 2));
-      const target = prevBrace !== -1 ? prevBrace + 1 : 0;
-      el.focus();
-      el.setSelectionRange(target, target);
     }
-  };
 
-  // Renderizado KaTeX en vivo (mostrando cuadritos □ donde falte rellenar un `{}`)
-  const previewHtml = useMemo(() => {
-    if (!latex.trim()) {
-      return '<span class="text-slate-400 italic text-xs">Escribe números, letras o pulsa los botones de arriba...</span>';
-    }
-    try {
-      // Reemplazar llaves vacías `{}` visualmente con `\square` solo en la vista previa
-      const visualLatex = latex.replace(/\{\}/g, "{\\square}");
-      return katex.renderToString(visualLatex, {
-        displayMode: displayMode === "block",
-        throwOnError: false,
+    const id = nextMathId();
+    if (takeCount > 0) {
+      const taken = list.slice(cursor.index - takeCount, cursor.index);
+      const nextRoot = updateListAtPath(root, cursor.path, (l) => {
+        const copy = [...l];
+        copy.splice(cursor.index - takeCount, takeCount, {
+          id,
+          type: "frac",
+          num: taken,
+          den: [],
+        });
+        return copy;
       });
-    } catch {
-      return `<span class="text-rose-400 text-xs">${latex}</span>`;
+      setRoot(nextRoot);
+      setCursor({
+        path: [...cursor.path, { nodeId: id, slot: "den" }],
+        index: 0,
+      });
+      setTimeout(() => fieldRef.current?.focus(), 0);
+    } else {
+      applyInsert([{ id, type: "frac", num: [], den: [] }], { nodeId: id, slot: "num" });
     }
-  }, [latex, displayMode]);
+  };
 
-  if (!isOpen) return null;
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleConfirm();
+      return;
+    }
+
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      const res = deleteBeforeCursor(root, cursor);
+      setRoot(res.root);
+      setCursor(res.cursor);
+      return;
+    }
+
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setCursor((prev) => moveCursor(root, prev, -1));
+      return;
+    }
+
+    if (e.key === "ArrowRight" || e.key === "Tab") {
+      e.preventDefault();
+      setCursor((prev) => moveCursor(root, prev, e.shiftKey ? -1 : 1));
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.key === "/") {
+      e.preventDefault();
+      insertFractionSmart();
+      return;
+    }
+
+    if (e.key === "^") {
+      e.preventDefault();
+      const id = nextMathId();
+      applyInsert([{ id, type: "sup", exp: [] }], { nodeId: id, slot: "exp" });
+      return;
+    }
+
+    if (e.key === "_") {
+      e.preventDefault();
+      const id = nextMathId();
+      applyInsert([{ id, type: "sub", sub: [] }], { nodeId: id, slot: "sub" });
+      return;
+    }
+
+    if (e.key === "*") {
+      e.preventDefault();
+      applyInsert([charNode("·", "\\cdot ")]);
+      return;
+    }
+
+    if (e.key.length === 1) {
+      e.preventDefault();
+      applyInsert([charNode(e.key)]);
+    }
+  };
 
   const handleConfirm = () => {
-    const clean = latex.trim();
-    if (!clean) return;
-    const wrapped = displayMode === "block" ? `\n$$${clean}$$\n` : `$${clean}$`;
+    const latex = mathListToLatex(root).trim();
+    if (!latex) return;
+    const wrapped = displayMode === "block" ? `\n$$${latex}$$\n` : `$${latex}$`;
     onInsert(wrapped);
     onClose();
   };
+
+  if (!isOpen) return null;
+
+  const row1: SymbolabTile[] = [
+    {
+      preview: "x^2",
+      title: "Al cuadrado",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sup", exp: [charNode("2")] }]);
+      },
+    },
+    {
+      preview: "x^{\\square}",
+      title: "Potencia",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sup", exp: [] }], { nodeId: id, slot: "exp" });
+      },
+    },
+    {
+      preview: "\\log_{\\square}",
+      title: "Logaritmo",
+      action: () => {
+        const subId = nextMathId();
+        const grpId = nextMathId();
+        applyInsert(
+          [
+            charNode("l"),
+            charNode("o"),
+            charNode("g"),
+            { id: subId, type: "sub", sub: [] },
+            { id: grpId, type: "group", body: [] },
+          ],
+          { nodeId: subId, slot: "sub" }
+        );
+      },
+    },
+    {
+      preview: "\\sqrt{\\square}",
+      title: "Raíz cuadrada",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sqrt", body: [] }], { nodeId: id, slot: "body" });
+      },
+    },
+    {
+      preview: "\\sqrt[\\square]{\\square}",
+      title: "Raíz n-ésima",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sqrt", index: [], body: [] }], { nodeId: id, slot: "index" });
+      },
+    },
+    {
+      preview: "\\le",
+      title: "Menor o igual",
+      action: () => applyInsert([charNode("≤", "\\le ")]),
+    },
+    {
+      preview: "\\ge",
+      title: "Mayor o igual",
+      action: () => applyInsert([charNode("≥", "\\ge ")]),
+    },
+    {
+      preview: "\\frac{\\square}{\\square}",
+      title: "Fracción",
+      action: insertFractionSmart,
+    },
+    {
+      preview: "\\cdot",
+      title: "Multiplicación",
+      action: () => applyInsert([charNode("·", "\\cdot ")]),
+    },
+    {
+      preview: "\\div",
+      title: "División",
+      action: () => applyInsert([charNode("÷", "\\div ")]),
+    },
+    {
+      preview: "x^{\\circ}",
+      title: "Grados",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sup", exp: [charNode("°", "\\circ")] }]);
+      },
+    },
+    {
+      preview: "\\pi",
+      title: "Pi",
+      action: () => applyInsert([charNode("π", "\\pi ")]),
+    },
+  ];
+
+  const row2: SymbolabTile[] = [
+    {
+      preview: "(\\square)'",
+      title: "Derivada prima",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "group", body: [], suffix: "'" }], { nodeId: id, slot: "body" });
+      },
+    },
+    {
+      preview: "\\frac{d}{dx}",
+      title: "Derivada d/dx",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([
+          { id, type: "frac", num: [charNode("d")], den: [charNode("d"), charNode("x")] },
+        ]);
+      },
+    },
+    {
+      preview: "\\frac{\\partial}{\\partial x}",
+      title: "Derivada parcial",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([
+          {
+            id,
+            type: "frac",
+            num: [charNode("∂", "\\partial ")],
+            den: [charNode("∂", "\\partial "), charNode("x")],
+          },
+        ]);
+      },
+    },
+    {
+      preview: "\\int",
+      title: "Integral",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "int", definite: false, lower: [], upper: [] }]);
+      },
+    },
+    {
+      preview: "\\int_{\\square}^{\\square}",
+      title: "Integral definida",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "int", definite: true, lower: [], upper: [] }], {
+          nodeId: id,
+          slot: "lower",
+        });
+      },
+    },
+    {
+      preview: "\\lim",
+      title: "Límite",
+      action: () => {
+        const id = nextMathId();
+        applyInsert(
+          [{ id, type: "lim", varTo: [charNode("x"), charNode("→", "\\to ")] }],
+          { nodeId: id, slot: "varTo" }
+        );
+      },
+    },
+    {
+      preview: "\\sum",
+      title: "Sumatoria",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sum", lower: [], upper: [] }], {
+          nodeId: id,
+          slot: "lower",
+        });
+      },
+    },
+    {
+      preview: "\\infty",
+      title: "Infinito",
+      action: () => applyInsert([charNode("∞", "\\infty ")]),
+    },
+    {
+      preview: "\\theta",
+      title: "Theta",
+      action: () => applyInsert([charNode("θ", "\\theta ")]),
+    },
+    {
+      preview: "(f\\circ g)",
+      title: "Composición",
+      action: () => {
+        const id = nextMathId();
+        applyInsert(
+          [
+            charNode("("),
+            charNode("f"),
+            charNode("∘", "\\circ "),
+            charNode("g"),
+            charNode(")"),
+            { id, type: "group", body: [charNode("x")] },
+          ],
+          { nodeId: id, slot: "body" }
+        );
+      },
+    },
+    {
+      preview: "f(x)",
+      title: "Función f(x)",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "group", prefix: "f", body: [charNode("x")] }], {
+          nodeId: id,
+          slot: "body",
+        });
+      },
+    },
+    {
+      preview: "\\begin{pmatrix} \\square & \\square \\\\ \\square & \\square \\end{pmatrix}",
+      title: "Matriz 2×2",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "matrix2", cells: [[], [], [], []] }], {
+          nodeId: id,
+          slot: "c0",
+        });
+      },
+    },
+  ];
+
+  const extraTiles: SymbolabTile[] = [
+    {
+      preview: "x_{\\square}",
+      title: "Subíndice",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "sub", sub: [] }], { nodeId: id, slot: "sub" });
+      },
+    },
+    { preview: "\\pm", title: "Más / Menos", action: () => applyInsert([charNode("±", "\\pm ")]) },
+    { preview: "\\neq", title: "Diferente", action: () => applyInsert([charNode("≠", "\\neq ")]) },
+    { preview: "\\approx", title: "Aproximado", action: () => applyInsert([charNode("≈", "\\approx ")]) },
+    { preview: "\\times", title: "Por (×)", action: () => applyInsert([charNode("×", "\\times ")]) },
+    {
+      preview: "\\vec{v}",
+      title: "Vector",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "vec", body: [] }], { nodeId: id, slot: "body" });
+      },
+    },
+    { preview: "\\Delta", title: "Delta", action: () => applyInsert([charNode("Δ", "\\Delta ")]) },
+    { preview: "\\alpha", title: "Alfa", action: () => applyInsert([charNode("α", "\\alpha ")]) },
+    { preview: "\\beta", title: "Beta", action: () => applyInsert([charNode("β", "\\beta ")]) },
+    { preview: "\\mu", title: "Mu", action: () => applyInsert([charNode("μ", "\\mu ")]) },
+    { preview: "\\Omega", title: "Ohmios (Ω)", action: () => applyInsert([charNode("Ω", "\\Omega ")]) },
+    { preview: "\\implies", title: "Entonces (⇒)", action: () => applyInsert([charNode("⇒", "\\implies ")]) },
+    {
+      preview: "\\begin{cases} \\square \\\\ \\square \\end{cases}",
+      title: "Sistema de ecuaciones",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "cases", rows: [[], []] }], { nodeId: id, slot: "r0" });
+      },
+    },
+    {
+      preview: "|x|",
+      title: "Valor absoluto",
+      action: () => {
+        const id = nextMathId();
+        applyInsert([{ id, type: "abs", body: [] }], { nodeId: id, slot: "body" });
+      },
+    },
+    {
+      preview: "\\text{m/s}",
+      title: "m/s",
+      action: () => applyInsert([charNode(" m/s", "\\,\\text{m/s}")]),
+    },
+    {
+      preview: "\\text{m/s}^2",
+      title: "m/s²",
+      action: () => applyInsert([charNode(" m/s²", "\\,\\text{m/s}^2")]),
+    },
+  ];
 
   const renderTileButton = (tile: SymbolabTile, idx: number) => {
     let rendered = tile.title;
@@ -179,7 +467,7 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
       <button
         key={idx}
         type="button"
-        onClick={() => insertTileAtCursor(tile)}
+        onClick={tile.action}
         title={tile.title}
         className="h-11 px-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-750 hover:border-sky-500/60 flex items-center justify-center transition-all active:scale-95"
       >
@@ -202,10 +490,10 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-100">
-                {initialLatex ? "Editar Fórmula" : "Editor de Fórmulas (Estilo Symbolab)"}
+                {initialLatex ? "Editar Fórmula Directamente" : "Editor Visual de Fórmulas"}
               </h3>
               <p className="text-[11px] text-slate-400">
-                Escribe directo con tu teclado o pulsa cualquier estructura matemática
+                Haz clic en la pizarra o en cualquier cuadrito □ para escribir directamente (sin código)
               </p>
             </div>
           </div>
@@ -219,19 +507,19 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4 overflow-y-auto max-h-[80vh]">
-          {/* 1. Paleta Estilo Symbolab (2 filas principales + expandir) */}
+        <div className="p-5 space-y-4 overflow-y-auto max-h-[82vh]">
+          {/* 1. Paleta Visual Estilo Symbolab */}
           <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-750 space-y-1.5">
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-              {SYMBOLAB_ROW_1.map(renderTileButton)}
+              {row1.map(renderTileButton)}
             </div>
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-              {SYMBOLAB_ROW_2.map(renderTileButton)}
+              {row2.map(renderTileButton)}
             </div>
 
             {showMoreTiles && (
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 pt-1.5 border-t border-slate-800">
-                {EXTRA_TILES.map(renderTileButton)}
+                {extraTiles.map(renderTileButton)}
               </div>
             )}
 
@@ -254,38 +542,42 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
             </div>
           </div>
 
-          {/* 2. Vista Previa en Vivo */}
-          <div className="rounded-xl p-4 min-h-[88px] bg-slate-900 border border-slate-700 flex items-center justify-center overflow-x-auto text-slate-100">
-            <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
-          </div>
-
-          {/* 3. Barra de Entrada Directa (Siempre visible, estilo Symbolab) */}
-          <div className="space-y-1.5">
+          {/* 2. Pizarra / Vista Previa Directamente Editable (WYSIWYG) */}
+          <div className="space-y-2">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span>Escribe aquí números, letras y signos (ej. <code className="text-sky-400">2x + 5 = 11</code>):</span>
+              <span>
+                Pizarra interactiva: escribe directo, usa <code className="text-sky-400">/</code> para fracción,{" "}
+                <code className="text-sky-400">^</code> para exponente, o haz clic en cualquier espacio{" "}
+                <code className="text-sky-400">□</code>
+              </span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => jumpBracketSlot(-1)}
-                  title="Ir al espacio anterior"
+                  onClick={() => {
+                    setCursor((prev) => moveCursor(root, prev, -1));
+                    fieldRef.current?.focus();
+                  }}
                   className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-300 flex items-center gap-1"
                 >
-                  <ArrowLeft className="w-3 h-3" /> Espacio
+                  <ArrowLeft className="w-3 h-3" /> Anterior
                 </button>
                 <button
                   type="button"
-                  onClick={() => jumpBracketSlot(1)}
-                  title="Ir al siguiente espacio"
+                  onClick={() => {
+                    setCursor((prev) => moveCursor(root, prev, 1));
+                    fieldRef.current?.focus();
+                  }}
                   className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-300 flex items-center gap-1"
                 >
-                  Espacio <ArrowRight className="w-3 h-3" />
+                  Siguiente <ArrowRight className="w-3 h-3" />
                 </button>
-                {latex && (
+                {root.length > 0 && (
                   <button
                     type="button"
                     onClick={() => {
-                      setLatex("");
-                      inputRef.current?.focus();
+                      setRoot([]);
+                      setCursor({ path: [], index: 0 });
+                      fieldRef.current?.focus();
                     }}
                     className="px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-950/40 border border-slate-700 text-slate-400 hover:text-rose-400 flex items-center gap-1"
                   >
@@ -295,25 +587,16 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={latex}
-                onChange={(e) => setLatex(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleConfirm();
-                  }
-                }}
-                placeholder="Ingrese la expresión matemática (ej. 2x + 1 = 0)..."
-                className="flex-1 rounded-xl px-4 py-3 text-sm font-mono bg-slate-900 border-2 border-slate-700 focus:border-sky-500 text-slate-100 placeholder-slate-500"
-              />
-            </div>
+            <VisualMathField
+              root={root}
+              cursor={cursor}
+              onSetCursor={setCursor}
+              onKeyDown={handleKeyDown}
+              containerRef={fieldRef}
+            />
           </div>
 
-          {/* 4. Ubicación en el enunciado */}
+          {/* 3. Ubicación */}
           <div className="flex items-center gap-2 text-xs">
             <span className="text-slate-400 font-medium">Ubicación:</span>
             <button
@@ -352,7 +635,7 @@ export const MathBuilderModal: React.FC<MathBuilderModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={!latex.trim()}
+            disabled={root.length === 0}
             onClick={handleConfirm}
             className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 rounded-lg disabled:opacity-40"
           >

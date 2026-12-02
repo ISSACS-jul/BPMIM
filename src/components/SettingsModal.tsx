@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Question } from "../types/quiz";
+import { getQuestionPlainText } from "../utils/blockRenderer";
 import {
   getAllStoredImages,
   deleteImage,
@@ -79,7 +80,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const getImageLinks = (imageName: string) => {
     const clean = imageName.replace(/^(imagenes\/|images\/)/, "");
     return questions.filter((q) => {
-      const qText = q.prompt + " " + (q.explanation || "") + " " + q.options.map((o) => o.text).join(" ");
+      const blockImgs = (q.blocks || [])
+        .filter((b): b is Extract<typeof b, { type: "image" }> => b.type === "image")
+        .map((b) => b.src)
+        .join(" ");
+      const optImgs = q.options.map((o) => o.image || "").join(" ");
+      const qText =
+        getQuestionPlainText(q) +
+        " " +
+        blockImgs +
+        " " +
+        optImgs +
+        " " +
+        (q.explanation || "") +
+        " " +
+        q.options.map((o) => o.text).join(" ");
       return (
         qText.includes(clean) ||
         qText.includes(`imagenes/${clean}`) ||
@@ -461,7 +476,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                     {linkedQuestions.length === 1 ? "pregunta" : "preguntas"}
                                   </span>
                                   <p className="text-[10px] text-slate-400 line-clamp-2 mt-0.5">
-                                    {linkedQuestions.map((q) => q.prompt.slice(0, 40) + "...").join(", ")}
+                                    {linkedQuestions.map((q) => getQuestionPlainText(q).slice(0, 40) + "...").join(", ")}
                                   </p>
                                 </div>
                               ) : (

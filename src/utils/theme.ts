@@ -96,7 +96,7 @@ export function inicializarTemaYEscala(defaultTema?: TemaVisual, defaultEscala?:
   let savedTheme =
     (localStorage.getItem('app_tema_visual') as string) ||
     defaultTema ||
-    'default';
+    'frailejon';
   if (savedTheme === 'lotus') savedTheme = 'frailejon';
 
   let savedScale = Number(localStorage.getItem('app_ui_scale'));
