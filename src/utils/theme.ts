@@ -10,8 +10,17 @@ export const TEMAS_INFO: {
   isDark: boolean;
 }[] = [
   {
+    id: 'frailejon',
+    nombre: 'Verde Frailejón (Predeterminado)',
+    descripcion: 'Fondo oscuro neutro con textos y acentos verde salvia del frailejón',
+    previewBg: '#101316',
+    previewCard: '#1b2025',
+    previewAccent: '#4a986a',
+    isDark: true,
+  },
+  {
     id: 'default',
-    nombre: 'Default (Oscuro Clásico)',
+    nombre: 'Oscuro Clásico',
     descripcion: 'Pizarra oscura suave con acentos azul cielo equilibrados',
     previewBg: '#0f172a',
     previewCard: '#1e293b',
@@ -25,15 +34,6 @@ export const TEMAS_INFO: {
     previewBg: '#101319',
     previewCard: '#181c24',
     previewAccent: '#a4804c',
-    isDark: true,
-  },
-  {
-    id: 'frailejon',
-    nombre: 'Frailejón Nocturno (Logo)',
-    descripcion: 'Noche profunda de páramo (bajo brillo) con hojas salvia y oro mate del frailejón',
-    previewBg: '#070b14',
-    previewCard: '#0d1424',
-    previewAccent: '#d4a024',
     isDark: true,
   },
   {
