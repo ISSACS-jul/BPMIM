@@ -1,5 +1,5 @@
 import React from "react";
-import { MathList, MathNode, MathCursor, CursorPathSegment } from "../utils/mathAst";
+import { MathList, MathNode, MathCursor, CursorPathSegment } from "../services/mathAst";
 
 interface VisualMathFieldProps {
   root: MathList;

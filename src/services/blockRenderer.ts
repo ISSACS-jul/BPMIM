@@ -1,6 +1,6 @@
 import katex from "katex";
 import { ContentBlock, Question } from "../types/quiz";
-import { getImageSync } from "./imageStore";
+import { getImageSync } from "../utils/imageStore";
 
 /**
  * Escapa caracteres HTML básicos para evitar inyección en texto plano.

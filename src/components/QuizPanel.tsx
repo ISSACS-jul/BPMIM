@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Quiz, QuestionModality, QUESTION_TYPE_LABELS } from "../types/quiz";
-import { ensureQuestionBlocks, renderInlineRichText } from "../utils/blockRenderer";
+import { ensureQuestionBlocks, renderInlineRichText } from "../services/blockRenderer";
 import { getImageSync } from "../utils/imageStore";
-import { getShuffledMatchingRight } from "../utils/matchingHelper";
+import { getShuffledMatchingRight } from "../services/matchingHelper";
 import { BlocksView } from "./BlocksView";
 import {
   FileText,

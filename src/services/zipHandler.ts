@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { Question, Quiz } from "../types/quiz";
-import { getAllStoredImages, saveMultipleImages, dataUrlToBlob, fileToDataUrl } from "./imageStore";
+import { getAllStoredImages, saveMultipleImages, dataUrlToBlob, fileToDataUrl } from "../utils/imageStore";
 
 /**
  * Empaqueta el banco de preguntas completo en un archivo .ZIP conteniendo:

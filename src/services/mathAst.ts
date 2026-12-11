@@ -148,13 +148,13 @@ function setNodeSlot(node: MathNode, slot: string, nextList: MathList): MathNode
       return { ...node, body: nextList };
     case "matrix2": {
       const idx = Number(slot.replace("c", ""));
-      const nextCells: [MathList, MathList, MathList, MathList] = [...node.cells] as any;
+      const nextCells: [MathList, MathList, MathList, MathList] = [...node.cells] as [MathList, MathList, MathList, MathList];
       nextCells[idx] = nextList;
       return { ...node, cells: nextCells };
     }
     case "cases": {
       const idx = Number(slot.replace("r", ""));
-      const nextRows: [MathList, MathList] = [...node.rows] as any;
+      const nextRows: [MathList, MathList] = [...node.rows] as [MathList, MathList];
       nextRows[idx] = nextList;
       return { ...node, rows: nextRows };
     }

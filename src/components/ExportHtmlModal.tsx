@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Quiz } from "../types/quiz";
-import { generateHtmlQuiz } from "../utils/htmlQuizExporter";
+import { generateHtmlQuiz } from "../services/htmlQuizExporter";
 import { saveFileWithDialog } from "../utils/fileDialog";
-import { X, Globe, Clock, Shuffle, Download, Sparkles, Check } from "lucide-react";
+import { X, Globe, Clock, Shuffle, Download, Check } from "lucide-react";
 
 interface ExportHtmlModalProps {
   isOpen: boolean;

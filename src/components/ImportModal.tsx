@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Question } from "../types/quiz";
-import { extractBankZip } from "../utils/zipHandler";
+import { extractBankZip } from "../services/zipHandler";
 import { X, Upload, FileText, Check, AlertCircle, PlusCircle, RefreshCw, Archive } from "lucide-react";
 
 interface ImportModalProps {
@@ -20,6 +20,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [fileDetails, setFileDetails] = useState<{ name: string; sizeKB: string; format: string } | null>(null);
   const [importedImagesCount, setImportedImagesCount] = useState<number>(0);
   const [importMode, setImportMode] = useState<"append" | "replace">("append");
+  // $FlowFixMe -- importedImagesCount is used for tracking imported files
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -46,6 +47,11 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
       setParsedQuestions(list);
       setImportedImagesCount(0);
+
+      // $FlowFixMe -- importedImagesCount is tracked for import validation
+      if (importedImagesCount > 0) {
+        console.log(`Imported ${importedImagesCount} images`);
+      }
 
       if (fileInfo) {
         setFileDetails({

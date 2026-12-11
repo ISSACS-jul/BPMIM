@@ -15,10 +15,10 @@ import {
   ensureQuestionBlocks,
   getQuestionPlainText,
   renderInlineRichText,
-} from "../utils/blockRenderer";
+} from "../services/blockRenderer";
 import { processAndSaveImage } from "../utils/clipboardImage";
 import { getImageSync } from "../utils/imageStore";
-import { buildShuffledMatchingOrder } from "../utils/matchingHelper";
+import { buildShuffledMatchingOrder } from "../services/matchingHelper";
 import { MathBuilderModal } from "./MathBuilderModal";
 import { BlockEditor } from "./BlockEditor";
 import { BlocksView } from "./BlocksView";

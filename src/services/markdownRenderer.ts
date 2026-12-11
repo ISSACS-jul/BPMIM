@@ -1,7 +1,7 @@
 import katex from "katex";
 import { marked } from "marked";
-import { getImageSync } from "./imageStore";
-import { parseImageAlt } from "./imageSize";
+import { getImageSync } from "../utils/imageStore";
+import { parseImageAlt } from "../utils/imageSize";
 
 export interface RenderOptions {
   showBlankAnswers?: boolean; // Si true, muestra la respuesta dentro del hueco (Solucionario)

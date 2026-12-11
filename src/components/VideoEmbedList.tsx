@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { VideoEmbed, VideoCuePoint } from "../types/quiz";
-import { parseVideoUrl } from "../utils/markdownRenderer";
+import { parseVideoUrl } from "../services/markdownRenderer";
 import {
   Video,
   Play,

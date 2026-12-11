@@ -1,7 +1,7 @@
 import React from "react";
 import katex from "katex";
 import { ContentBlock } from "../types/quiz";
-import { renderInlineRichText, resolveBlockImageSrc } from "../utils/blockRenderer";
+import { renderInlineRichText, resolveBlockImageSrc } from "../services/blockRenderer";
 import { VideoEmbedList } from "./VideoEmbedList";
 
 interface BlocksViewProps {

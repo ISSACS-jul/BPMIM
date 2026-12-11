@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Question, Option, QuestionType } from "../types/quiz";
-import { renderMarkdownWithMath } from "../utils/markdownRenderer";
+import { renderMarkdownWithMath } from "../services/markdownRenderer";
 import { handleClipboardImage, processAndSaveImage } from "../utils/clipboardImage";
 import {
   X,
@@ -8,15 +8,12 @@ import {
   Trash2,
   CheckCircle2,
   Circle,
-  Eye,
   Edit3,
   Image as ImageIcon,
   CheckSquare,
   Square,
   Code2,
   FileCode,
-  Sparkles,
-  Upload,
 } from "lucide-react";
 
 interface QuestionModalProps {
@@ -176,6 +173,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           explanation: parsed.explanation,
           tags: parsed.tags || [],
           openResponseHeight: parsed.openResponseHeight || 3.5,
+          modality: questionToEdit?.modality || "digital",
+          blocks: questionToEdit?.blocks || [],
+          createdAt: questionToEdit?.createdAt || new Date().toISOString(),
         };
       }
 
@@ -314,6 +314,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         explanation: extractedExplanation.trim(),
         tags: extractedTags,
         openResponseHeight: extractedHeight,
+      modality: questionToEdit?.modality || "digital",
+      blocks: questionToEdit?.blocks || [],
+      createdAt: questionToEdit?.createdAt || new Date().toISOString(),
       };
     } catch (e) {
       console.warn("Error parseando código directo:", e);
@@ -373,7 +376,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         alert("El código de la pregunta tiene errores o está incompleto.");
         return;
       }
-      if (!parsedFromCode.prompt.trim()) {
+      if (!((parsedFromCode.prompt ?? "").trim())) {
         alert("El enunciado de la pregunta no puede estar vacío.");
         return;
       }
@@ -412,6 +415,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
       explanation: explanation.trim() || undefined,
       tags,
       openResponseHeight: type === "open" ? openResponseHeight : undefined,
+      modality: questionToEdit?.modality || "digital",
+      blocks: questionToEdit?.blocks || [],
+      createdAt: questionToEdit?.createdAt || new Date().toISOString(),
     };
 
     onSave(questionData);
@@ -587,7 +593,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <div
                     className="text-xs text-slate-200 leading-relaxed font-normal"
                     dangerouslySetInnerHTML={{
-                      __html: renderMarkdownWithMath(parsedFromCode.prompt),
+                      __html: renderMarkdownWithMath(parsedFromCode.prompt ?? ""),
                     }}
                   />
 

@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { Question } from "../types/quiz";
-import { getQuestionPlainText } from "../utils/blockRenderer";
+import { getQuestionPlainText } from "../services/blockRenderer";
 import { saveFileWithDialog } from "../utils/fileDialog";
-import { createBankZip } from "../utils/zipHandler";
+import { createBankZip } from "../services/zipHandler";
 import { X, FolderOpen, Copy, Check, Database, Archive, Filter, CheckSquare, Square } from "lucide-react";
 
 interface BackupModalProps {

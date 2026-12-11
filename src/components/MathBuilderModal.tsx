@@ -12,7 +12,7 @@ import {
   moveCursor,
   getListAtPath,
   updateListAtPath,
-} from "../utils/mathAst";
+} from "../services/mathAst";
 import { VisualMathField } from "./VisualMathField";
 import {
   X,

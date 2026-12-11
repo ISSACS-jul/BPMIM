@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Quiz } from "../types/quiz";
-import { generateLatexCode } from "../utils/exporters";
+import { generateLatexCode } from "../services/exporters";
 import { saveFileWithDialog } from "../utils/fileDialog";
-import { createLatexProjectZip } from "../utils/zipHandler";
-import { X, Copy, Check, Download, FileCode, Archive, ExternalLink } from "lucide-react";
+import { createLatexProjectZip } from "../services/zipHandler";
+import { X, Copy, Check, Download, FileCode, Archive } from "lucide-react";
 
 interface LatexModalProps {
   isOpen: boolean;

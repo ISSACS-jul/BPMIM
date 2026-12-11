@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Question, QuestionModality, isQuestionCompatibleWithMode } from "../types/quiz";
-import { getQuestionPlainText } from "../utils/blockRenderer";
+import { getQuestionPlainText } from "../services/blockRenderer";
 import { QuestionCard } from "./QuestionCard";
 import { Search, Filter, X, Layers, ChevronDown, ChevronLeft, ChevronRight, Printer, Globe } from "lucide-react";
 

@@ -1,83 +1,11 @@
-export type TemaVisual = 'default' | 'dark-gold' | 'frailejon' | 'black' | 'light' | 'light-gold';
-
-export const TEMAS_INFO: {
-  id: TemaVisual;
-  nombre: string;
-  descripcion: string;
-  previewBg: string;
-  previewCard: string;
-  previewAccent: string;
-  isDark: boolean;
-}[] = [
-  {
-    id: 'frailejon',
-    nombre: 'Verde Frailejón (Predeterminado)',
-    descripcion: 'Fondo oscuro neutro con textos y acentos verde salvia del frailejón',
-    previewBg: '#101316',
-    previewCard: '#1b2025',
-    previewAccent: '#4a986a',
-    isDark: true,
-  },
-  {
-    id: 'default',
-    nombre: 'Oscuro Clásico',
-    descripcion: 'Pizarra oscura suave con acentos azul cielo equilibrados',
-    previewBg: '#0f172a',
-    previewCard: '#1e293b',
-    previewAccent: '#0284c7',
-    isDark: true,
-  },
-  {
-    id: 'dark-gold',
-    nombre: 'Elegante Oscuro',
-    descripcion: 'Grafito carbón mate con acentos en bronce champán suave (cero reflejos)',
-    previewBg: '#101319',
-    previewCard: '#181c24',
-    previewAccent: '#a4804c',
-    isDark: true,
-  },
-  {
-    id: 'black',
-    nombre: 'Negro Puro (Alto Contraste)',
-    descripcion: 'Fondo negro absoluto (OLED) con contraste máximo y texto nítido',
-    previewBg: '#000000',
-    previewCard: '#111111',
-    previewAccent: '#3b82f6',
-    isDark: true,
-  },
-  {
-    id: 'light',
-    nombre: 'Tema Claro',
-    descripcion: 'Gris perla mate con tarjetas blancas y azul sereno descansado',
-    previewBg: '#f4f6f9',
-    previewCard: '#ffffff',
-    previewAccent: '#0e74b2',
-    isDark: false,
-  },
-  {
-    id: 'light-gold',
-    nombre: 'Elegante Claro',
-    descripcion: 'Marfil cálido y lino con sutiles toques champán (filtra la luz azul)',
-    previewBg: '#f6f3eb',
-    previewCard: '#ffffff',
-    previewAccent: '#94703c',
-    isDark: false,
-  },
-];
-
-export const ESCALAS_UI: { factor: number; label: string; desc: string }[] = [
-  { factor: 0.5, label: 'x0,5', desc: 'Compacto' },
-  { factor: 1, label: 'x1', desc: 'Normal' },
-  { factor: 1.5, label: 'x1,5', desc: 'Ampliado' },
-  { factor: 2, label: 'x2', desc: 'Grande' },
-  { factor: 3, label: 'x3', desc: 'Extra' },
-];
+import { TemaVisual } from '../services/theme';
 
 export function aplicarTemaVisual(tema: TemaVisual) {
-  document.documentElement.setAttribute('data-theme', tema);
+  const element = document.documentElement;
+  element.setAttribute('data-theme', tema);
   localStorage.setItem('app_tema_visual', tema);
-  const isLight = tema === 'light' || tema === 'light-gold';
-  document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+  const isLight = tema === 'light' || tema === 'light_gold';
+  element.style.colorScheme = isLight ? 'light' : 'dark';
 }
 
 export function aplicarEscalaUI(factor: number) {
@@ -92,11 +20,13 @@ export function aplicarEscalaUI(factor: number) {
   localStorage.setItem('bpmim_zoom_level_v1', String(Math.round(factor * 100)));
 }
 
-export function inicializarTemaYEscala(defaultTema?: TemaVisual, defaultEscala?: number) {
-  let savedTheme =
+export function inicializarTemaYEscala(
+  defaultTema?: TemaVisual,
+  defaultEscala?: number
+) {
+  let savedTheme: string =
     (localStorage.getItem('app_tema_visual') as string) ||
-    defaultTema ||
-    'frailejon';
+    (defaultTema?.toString() ?? 'frailejon');
   if (savedTheme === 'lotus') savedTheme = 'frailejon';
 
   let savedScale = Number(localStorage.getItem('app_ui_scale'));

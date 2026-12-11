@@ -175,7 +175,7 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
                       #{idx + 1}
                     </span>
                     <span className="truncate flex-1">
-                      {it.question.prompt.replace(/\n/g, " ").slice(0, 75)}
+                      {(it.question.prompt ?? "").replace(/\n/g, " ").slice(0, 75)}
                     </span>
                     <span className="text-[10px] text-slate-400 shrink-0">
                       {it.question.topic}

@@ -2,18 +2,37 @@
 node_modules/
 target/
 
-# Build outputs
+# Build outputs y cachés
 dist/
 build/
+.vite/
+*.tsbuildinfo
+*.eslintcache
 
-# Tauri build artifacts
+# Tauri build artifacts e instaladores
 src-tauri/target/
-
-# Logs y entornos
-*.log
-.DS_Store
-
-# AppImage y binarios compilados
 *.AppImage
 *.appimage
+*.deb
+*.rpm
+*.exe
+*.msi
+*.dmg
+*.sig
 Banco-de-Preguntas*
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Logs, sistema y temporales
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.tmp/
+*.bak
+*.orig
+*.swp
+*~

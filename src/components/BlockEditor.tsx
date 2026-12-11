@@ -6,7 +6,7 @@ import {
   QuestionType,
   VideoFeedbackMode,
 } from "../types/quiz";
-import { resolveBlockImageSrc } from "../utils/blockRenderer";
+import { resolveBlockImageSrc } from "../services/blockRenderer";
 import { processAndSaveImage } from "../utils/clipboardImage";
 import { MathBuilderModal } from "./MathBuilderModal";
 import { RichTextBlockEditor } from "./RichTextBlockEditor";

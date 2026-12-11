@@ -1,8 +1,9 @@
-import { parseImageAlt } from "./imageSize";
+import { parseImageAlt } from "../utils/imageSize";
 import { Quiz } from "../types/quiz";
 import { getShuffledMatchingRight } from "./matchingHelper";
 import { ensureQuestionBlocks, blocksToExportText } from "./blockRenderer";
 import { saveAs } from "file-saver";
+import { AlignmentType, HeightRule } from "docx";
 import {
   Document,
   Packer,
@@ -382,7 +383,7 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
           new TableCell({
             children: [
               new Paragraph({
-                alignment: "center" as any,
+                alignment: AlignmentType.CENTER,
                 children: [
                   new TextRun({
                     text: quiz.header.institution.toUpperCase(),
@@ -393,7 +394,7 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
                 ],
               }),
               new Paragraph({
-                alignment: "center" as any,
+                alignment: AlignmentType.CENTER,
                 children: [
                   new TextRun({
                     text: quiz.header.title,
@@ -404,7 +405,7 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
                 ],
               }),
               new Paragraph({
-                alignment: "center" as any,
+                alignment: AlignmentType.CENTER,
                 children: [
                   new TextRun({
                     text: `${quiz.header.course}  •  Docente: ${quiz.header.teacher}  •  Fecha: ${quiz.header.date}`,
@@ -523,7 +524,7 @@ export async function exportToWord(quiz: Quiz, mode: "exam" | "solutions" = "exa
         },
         rows: [
           new TableRow({
-            height: { value: 1400, rule: "atleast" as any },
+            height: { value: 1400, rule: HeightRule.ATLEAST },
             children: [
               new TableCell({
                 children: [

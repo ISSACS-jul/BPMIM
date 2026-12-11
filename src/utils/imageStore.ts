@@ -5,6 +5,8 @@
  * - Permite eliminar imágenes definitivamente tanto de memoria, IndexedDB como de disco.
  */
 
+import { isTauri, invoke } from "@tauri-apps/api/core";
+
 const DB_NAME = "BPMIM_ImagesDB_v1";
 const STORE_NAME = "images";
 const DB_VERSION = 1;
@@ -28,11 +30,7 @@ function notifyListeners(): void {
 }
 
 function isTauriEnv(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    (Boolean((window as any).__TAURI_INTERNALS__) ||
-      Boolean((window as any).__TAURI__))
-  );
+  return typeof window !== "undefined" ? isTauri() : false;
 }
 
 function openDB(): Promise<IDBDatabase> {
@@ -82,7 +80,6 @@ export async function initImageStore(): Promise<void> {
   // 1. Cargar desde disco nativo (Tauri)
   if (isTauriEnv()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       const diskRecords = await invoke<{ name: string; data: string }[]>("load_all_disk_images");
       if (diskRecords && diskRecords.length > 0) {
         diskRecords.forEach((rec) => {
@@ -136,7 +133,6 @@ export async function saveImage(name: string, dataUrl: string): Promise<string> 
 
   if (isTauriEnv()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       await invoke("save_disk_image", { name: cleanName, dataUrl });
     } catch (err) {
       console.warn("Error guardando en disco Tauri:", err);
@@ -165,7 +161,6 @@ export async function deleteImage(name: string): Promise<void> {
 
   if (isTauriEnv()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       await invoke("delete_disk_image", { name: cleanName });
     } catch (err) {
       console.warn("Error eliminando imagen de disco Tauri:", err);
@@ -208,7 +203,6 @@ export async function saveMultipleImages(images: { name: string; dataUrl: string
 export async function getDataFolderPath(): Promise<string> {
   if (isTauriEnv()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       return await invoke<string>("get_data_folder_path");
     } catch (err) {
       console.warn("Error obteniendo ruta:", err);
@@ -220,7 +214,6 @@ export async function getDataFolderPath(): Promise<string> {
 export async function openDataFolderInOS(): Promise<boolean> {
   if (isTauriEnv()) {
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       await invoke("open_data_folder");
       return true;
     } catch (err) {
@@ -252,5 +245,5 @@ export function dataUrlToBlob(dataUrl: string): Blob {
     }
     byteArrays.push(new Uint8Array(byteNumbers));
   }
-  return new Blob(byteArrays, { type: contentType });
+  return new Blob(byteArrays as BlobPart[], { type: contentType });
 }

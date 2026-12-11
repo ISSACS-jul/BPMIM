@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Question } from "../types/quiz";
-import { getQuestionPlainText } from "../utils/blockRenderer";
+import { getQuestionPlainText } from "../services/blockRenderer";
 import {
   getAllStoredImages,
   deleteImage,
@@ -11,7 +11,7 @@ import {
   TEMAS_INFO,
   ESCALAS_UI,
   TemaVisual,
-} from "../utils/theme";
+} from "../services/theme";
 import {
   X,
   Settings,
@@ -195,7 +195,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {TEMAS_INFO.map((t) => {
+                    {[TEMAS_INFO].map((t) => {
                       const seleccionado = temaVisual === t.id;
                       return (
                         <button

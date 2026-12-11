@@ -1,6 +1,6 @@
-import { parseImageAlt } from "./imageSize";
+import { parseImageAlt } from "../utils/imageSize";
 import { Quiz } from "../types/quiz";
-import { getImageSync } from "./imageStore";
+import { getImageSync } from "../utils/imageStore";
 import { getShuffledMatchingRight } from "./matchingHelper";
 import { parseVideoUrl } from "./markdownRenderer";
 import { ensureQuestionBlocks, blocksToExportText } from "./blockRenderer";
@@ -18,7 +18,7 @@ function embedImagesInMarkdown(text: string): string {
   if (!text) return "";
   return text.replace(
     /!\[(.*?)\]\(((?:imagenes\/|images\/|\.\/imagenes\/)[^)\s]+)\)/g,
-    (match, altRaw, path) => {
+    (_match, altRaw, path) => {
       const cached = getImageSync(path);
       const { alt, widthPercent } = parseImageAlt(altRaw);
       const src = cached || path;

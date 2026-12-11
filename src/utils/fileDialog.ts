@@ -3,6 +3,8 @@
  * para que el usuario pueda elegir libremente en qué carpeta guardar el archivo (texto o binario).
  */
 
+import { isTauri, invoke } from "@tauri-apps/api/core";
+
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -20,16 +22,12 @@ export async function saveFileWithDialog(
 ): Promise<{ success: boolean; path?: string; canceled?: boolean }> {
   const isBinary = content instanceof Blob;
 
-  // 1. Intentar mediante el comando nativo de Tauri
-  try {
-    const isTauri =
-      typeof window !== "undefined" &&
-      (Boolean((window as any).__TAURI_INTERNALS__) ||
-        Boolean((window as any).__TAURI__));
+  // 1. Verificar si estamos en un entorno Tauri
+  const tauri = typeof window !== "undefined" ? isTauri() : false;
 
-    if (isTauri) {
-      const { invoke } = await import("@tauri-apps/api/core");
-
+  // 2. Intentar mediante el comando nativo de Tauri
+  if (tauri) {
+    try {
       if (isBinary) {
         const base64Data = await blobToBase64(content as Blob);
         const savedPath = await invoke<string | null>("save_binary_file_native", {
@@ -50,14 +48,15 @@ export async function saveFileWithDialog(
         if (savedPath) return { success: true, path: savedPath };
         return { success: false, canceled: true };
       }
+    } catch (tauriError) {
+      console.warn("Tauri native save dialog not available, trying browser API:", tauriError);
     }
-  } catch (tauriError) {
-    console.warn("Tauri native save dialog not available, trying browser API:", tauriError);
   }
 
-  // 2. Intentar mediante la File System Access API del navegador (showSaveFilePicker)
+  // 3. Intentar mediante la File System Access API del navegador (showSaveFilePicker)
   try {
-    if ("showSaveFilePicker" in window) {
+    const windowWithSPP = window as { showSaveFilePicker?: (options: any) => Promise<FileSystemFileHandle> };
+    if (windowWithSPP?.showSaveFilePicker) {
       const mime =
         filterExt === "json"
           ? "application/json"
@@ -67,7 +66,7 @@ export async function saveFileWithDialog(
           ? "text/plain"
           : "application/octet-stream";
 
-      const handle = await (window as any).showSaveFilePicker({
+      const handle = await windowWithSPP.showSaveFilePicker({
         suggestedName: defaultFilename,
         types: [
           {
@@ -93,7 +92,7 @@ export async function saveFileWithDialog(
     console.warn("showSaveFilePicker failed, falling back to download:", pickerError);
   }
 
-  // 3. Fallback estándar mediante descarga clásica del navegador
+  // 4. Fallback estándar mediante descarga clásica del navegador
   try {
     let blob: Blob;
     if (isBinary) {
