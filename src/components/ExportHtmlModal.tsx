@@ -1,13 +1,13 @@
 import React, { useState } from "react";
-import { Quiz } from "../types/quiz";
-import { generateHtmlQuiz } from "../utils/htmlQuizExporter";
+import { Cuestionario } from "../types/quiz";
+import { generarCuestionarioHtml } from "../utils/htmlQuizExporter";
 import { saveFileWithDialog } from "../utils/fileDialog";
-import { X, Globe, Clock, Shuffle, Download, Sparkles, Check } from "lucide-react";
+import { X, Globe, Clock, Shuffle, Download, Check } from "lucide-react";
 
 interface ExportHtmlModalProps {
   isOpen: boolean;
   onClose: () => void;
-  quiz: Quiz;
+  quiz: Cuestionario;
 }
 
 export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
@@ -27,12 +27,12 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
     setIsExporting(true);
     setExportedPath(null);
 
-    const htmlContent = generateHtmlQuiz(quiz, {
+    const htmlContent = generarCuestionarioHtml(quiz, {
       timerMinutes: timerEnabled ? timerMinutes : 0,
       shuffleQuestions,
     });
 
-    const defaultFilename = `${quiz.header.title.replace(/[^a-zA-Z0-9_\-]/g, "_") || "evaluacion"}_Cuestionario.html`;
+    const defaultFilename = `${quiz.encabezado.titulo.replace(/[^a-zA-Z0-9_\-]/g, "_") || "evaluacion"}_Cuestionario.html`;
     const result = await saveFileWithDialog(
       defaultFilename,
       htmlContent,
@@ -54,7 +54,6 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-dark-850 border border-dark-700 w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in duration-150">
-        {/* Cabecera del modal */}
         <div className="px-6 py-4 border-b border-dark-700 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shadow-sm">
@@ -75,19 +74,17 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
           </button>
         </div>
 
-        {/* Configuración del Cuestionario */}
         <div className="p-6 space-y-5">
           <div className="p-3.5 bg-dark-900 border border-dark-750 rounded-xl space-y-1">
             <h4 className="text-xs font-semibold text-slate-200">
-              {quiz.header.title || "Evaluación"}
+              {quiz.encabezado.titulo || "Evaluación"}
             </h4>
             <p className="text-[11px] text-slate-400">
-              {quiz.items.length} {quiz.items.length === 1 ? "pregunta" : "preguntas"} &bull; Total:{" "}
-              {quiz.items.reduce((s, it) => s + (it.points || 1), 0)} puntos
+              {quiz.elementos.length} {quiz.elementos.length === 1 ? "pregunta" : "preguntas"} &bull; Total:{" "}
+              {quiz.elementos.reduce((s, it) => s + (it.puntos || 1), 0)} puntos
             </p>
           </div>
 
-          {/* Opción 1: Temporizador */}
           <div className="space-y-3 p-4 bg-dark-800/60 border border-dark-700 rounded-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -146,7 +143,6 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
             )}
           </div>
 
-          {/* Opción 2: Orden Aleatorio */}
           <div className="p-4 bg-dark-800/60 border border-dark-700 rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Shuffle className="w-4 h-4 text-brand-400" />
@@ -178,7 +174,6 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
           )}
         </div>
 
-        {/* Pie del modal */}
         <div className="px-6 py-4 bg-dark-850 border-t border-dark-700 flex items-center justify-end space-x-2 shrink-0">
           <button
             type="button"
@@ -189,7 +184,7 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={isExporting || quiz.items.length === 0}
+            disabled={isExporting || quiz.elementos.length === 0}
             onClick={handleExport}
             className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-sm transition-all hover:shadow-indigo-500/20 active:scale-95 flex items-center gap-2 disabled:opacity-40"
           >

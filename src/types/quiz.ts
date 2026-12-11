@@ -1,6 +1,6 @@
-export type QuestionModality = "printable" | "digital";
+export type ModalidadPregunta = "printable" | "digital";
 
-export type QuestionType =
+export type TipoPregunta =
   | "multiple_choice"    // Opción múltiple con única respuesta
   | "multiple_response"  // Opción múltiple con múltiple respuesta
   | "true_false"         // Verdadero / Falso (con o sin justificación)
@@ -12,165 +12,165 @@ export type QuestionType =
   | "video_quiz"         // Video interactivo con pausas (Solo Digital)
   | "stimulus";          // Estímulo compartido (agrupa preguntas hijas)
 
-export type OptionLayout = "grid-2" | "vertical" | "horizontal";
+export type DisposicionOpciones = "grid-2" | "vertical" | "horizontal";
 
-export type OpenSubtype =
+export type SubtipoAbierta =
   | "step_by_step"
   | "error_detection"
   | "comparison"
   | "hypothetical"
   | "essay";
 
-export type VideoFeedbackMode = "immediate" | "at_timestamp" | "at_end";
+export type ModoRetroalimentacionVideo = "immediate" | "at_timestamp" | "at_end";
 
-export interface VideoCuePoint {
+export interface PuntoControlVideo {
   id: string;
-  timeSeconds: number;
-  prompt: string;
-  options?: Option[];
-  explanation?: string;
+  segundos: number;
+  enunciado: string;
+  opciones?: Opcion[];
+  explicacion?: string;
 }
 
-export interface VideoEmbed {
+export interface VideoIncrustado {
   id: string;
   url: string;
-  caption?: string;
-  playbackScope?: "full" | "clip";
-  startSeconds?: number;
-  endSeconds?: number;
-  feedbackMode?: VideoFeedbackMode;
-  feedbackAtSeconds?: number;
-  cuePoints?: VideoCuePoint[];
+  leyenda?: string;
+  alcanceReproduccion?: "full" | "clip";
+  segundoInicio?: number;
+  segundoFin?: number;
+  modoRetroalimentacion?: ModoRetroalimentacionVideo;
+  retroalimentacionEnSegundos?: number;
+  puntosControl?: PuntoControlVideo[];
 }
 
-export interface TableCellData {
-  text: string;
-  isBlank?: boolean;
+export interface CeldaTabla {
+  texto: string;
+  esHueco?: boolean;
 }
 
-export type ContentBlock =
+export type BloqueContenido =
   | {
       id: string;
-      type: "text";
-      text: string; // Texto plano/enriquecido simple con $...$ inline y {{hueco}}
+      tipo: "text";
+      texto: string; // Texto plano/enriquecido simple con $...$ inline y {{hueco}}
     }
   | {
       id: string;
-      type: "math";
+      tipo: "math";
       latex: string; // Ecuación centrada estructurada
     }
   | {
       id: string;
-      type: "image";
+      tipo: "image";
       src: string; // Ruta relativa (imagenes/...) o dataURL
-      widthPercent: number; // 25 | 50 | 75 | 100
-      caption?: string;
+      anchoPorcentaje: number; // 25 | 50 | 75 | 100
+      leyenda?: string;
     }
   | {
       id: string;
-      type: "table";
-      hasHeader?: boolean;
-      rows: TableCellData[][];
+      tipo: "table";
+      tieneEncabezado?: boolean;
+      filas: CeldaTabla[][];
     }
   | {
       id: string;
-      type: "video";
-      video: VideoEmbed;
+      tipo: "video";
+      video: VideoIncrustado;
     };
 
-export interface Option {
+export interface Opcion {
   id: string;
-  text: string;
-  isCorrect: boolean;
-  image?: string;
-  imageWidth?: number;
+  texto: string;
+  esCorrecta: boolean;
+  imagen?: string;
+  anchoImagen?: number;
 }
 
-export interface MatchingPair {
+export interface ParEmparejamiento {
   id: string;
-  left: string;
-  right: string;
+  izquierda: string;
+  derecha: string;
 }
 
-export interface OrderingItem {
+export interface ElementoOrdenamiento {
   id: string;
-  text: string;
+  texto: string;
 }
 
-export interface Question {
+export interface Pregunta {
   id: string;
-  modality: QuestionModality; // "printable" (Físico/Papel) o "digital" (Solo Web/Interactivo)
-  type: QuestionType;
-  course: string;
-  topic: string;
-  subtopic?: string;
-  difficulty: "Fácil" | "Media" | "Difícil";
-  tags: string[];
+  modalidad: ModalidadPregunta; // "printable" (Físico/Papel) o "digital" (Solo Web/Interactivo)
+  tipo: TipoPregunta;
+  curso: string;
+  tema: string;
+  subtema?: string;
+  dificultad: "Fácil" | "Media" | "Difícil";
+  etiquetas: string[];
 
-  // Nuevo modelo estructurado por bloques visuales
-  blocks: ContentBlock[];
+  // Modelo estructurado por bloques visuales
+  bloques: BloqueContenido[];
 
   // Texto resumen opcional (mantenido para compatibilidad/búsqueda rápida)
-  prompt?: string;
+  enunciado?: string;
 
   // Opciones (multiple_choice, multiple_response, true_false)
-  options: Option[];
-  optionLayout?: OptionLayout;
-  requireJustification?: boolean;
+  opciones: Opcion[];
+  disposicionOpciones?: DisposicionOpciones;
+  requiereJustificacion?: boolean;
 
   // Emparejamiento / Conectar columnas
-  matchingPairs?: MatchingPair[];
-  matchingDistractors?: string[];
-  matchingRightOrder?: { text: string; pairId?: string }[];
+  paresEmparejamiento?: ParEmparejamiento[];
+  distractoresEmparejamiento?: string[];
+  ordenDerechaEmparejamiento?: { texto: string; idPar?: string }[];
 
   // Ordenamiento
-  orderingItems?: OrderingItem[];
+  elementosOrdenamiento?: ElementoOrdenamiento[];
 
   // Respuesta numérica
-  numericAnswer?: string;
-  numericUnit?: string;
-  numericTolerance?: string;
+  respuestaNumerica?: string;
+  unidadNumerica?: string;
+  toleranciaNumerica?: string;
 
   // Abierta / Desarrollo
-  openResponseHeight?: number;
-  openSubtype?: OpenSubtype;
+  altoRespuestaAbierta?: number;
+  subtipoAbierta?: SubtipoAbierta;
 
   // Estímulo Compartido
-  stimulusTitle?: string;
-  stimulusRangeNote?: string;
-  childQuestions?: Question[]; // Preguntas hijas agrupadas dentro del estímulo
+  tituloEstimulo?: string;
+  notaRangoEstimulo?: string;
+  preguntasHijas?: Pregunta[];
 
   // Videos (compatibilidad directa y video_quiz)
-  videos?: VideoEmbed[];
+  videos?: VideoIncrustado[];
 
-  explanation?: string;
-  createdAt: string;
+  explicacion?: string;
+  creadoEn: string;
 }
 
-export interface QuizHeader {
-  institution: string;
-  course: string;
-  title: string;
-  teacher: string;
-  date: string;
-  instructions: string;
-  showAnswerSheet: boolean;
+export interface EncabezadoCuestionario {
+  institucion: string;
+  curso: string;
+  titulo: string;
+  docente: string;
+  fecha: string;
+  instrucciones: string;
+  mostrarHojaRespuestas: boolean;
 }
 
-export interface Quiz {
+export interface ElementoCuestionario {
+  idInstancia: string;
+  pregunta: Pregunta;
+  puntos: number;
+}
+
+export interface Cuestionario {
   id: string;
-  mode: QuestionModality; // Modalidad del examen que se está armando: Físico o Digital
-  header: QuizHeader;
-  items: QuizItem[];
+  modo: ModalidadPregunta;
+  encabezado: EncabezadoCuestionario;
+  elementos: ElementoCuestionario[];
 }
 
-export interface QuizItem {
-  instanceId: string;
-  question: Question;
-  points: number;
-}
-
-export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+export const ETIQUETAS_TIPO_PREGUNTA: Record<TipoPregunta, string> = {
   multiple_choice: "Opción Múltiple (Única)",
   multiple_response: "Múltiple Respuesta",
   true_false: "Verdadero / Falso",
@@ -183,16 +183,37 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   stimulus: "Estímulo / Contexto",
 };
 
-export const DIGITAL_ONLY_TYPES: QuestionType[] = ["video_quiz"];
+export const TIPOS_SOLO_DIGITALES: TipoPregunta[] = ["video_quiz"];
 
-export function isQuestionCompatibleWithMode(
-  q: Question,
-  mode: QuestionModality
+export function esPreguntaCompatibleConModalidad(
+  pregunta: Pregunta,
+  modo: ModalidadPregunta
 ): boolean {
-  if (mode === "digital") return true;
-  if (q.modality === "digital") return false;
-  if (DIGITAL_ONLY_TYPES.includes(q.type)) return false;
-  if (q.blocks?.some((b) => b.type === "video")) return false;
-  if (q.videos && q.videos.length > 0) return false;
+  if (modo === "digital") return true;
+  if (pregunta.modalidad === "digital") return false;
+  if (TIPOS_SOLO_DIGITALES.includes(pregunta.tipo)) return false;
+  if (pregunta.bloques?.some((b) => b.tipo === "video")) return false;
+  if (pregunta.videos && pregunta.videos.length > 0) return false;
   return true;
 }
+
+// Aliases de transición durante la migración gradual
+export type QuestionModality = ModalidadPregunta;
+export type QuestionType = TipoPregunta;
+export type OptionLayout = DisposicionOpciones;
+export type OpenSubtype = SubtipoAbierta;
+export type VideoFeedbackMode = ModoRetroalimentacionVideo;
+export type VideoCuePoint = PuntoControlVideo;
+export type VideoEmbed = VideoIncrustado;
+export type TableCellData = CeldaTabla;
+export type ContentBlock = BloqueContenido;
+export type Option = Opcion;
+export type MatchingPair = ParEmparejamiento;
+export type OrderingItem = ElementoOrdenamiento;
+export type Question = Pregunta;
+export type QuizHeader = EncabezadoCuestionario;
+export type QuizItem = ElementoCuestionario;
+export type Quiz = Cuestionario;
+export const QUESTION_TYPE_LABELS = ETIQUETAS_TIPO_PREGUNTA;
+export const DIGITAL_ONLY_TYPES = TIPOS_SOLO_DIGITALES;
+export const isQuestionCompatibleWithMode = esPreguntaCompatibleConModalidad;

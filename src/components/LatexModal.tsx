@@ -1,14 +1,14 @@
 import React, { useState } from "react";
-import { Quiz } from "../types/quiz";
+import { Cuestionario } from "../types/quiz";
 import { generateLatexCode } from "../utils/exporters";
 import { saveFileWithDialog } from "../utils/fileDialog";
 import { createLatexProjectZip } from "../utils/zipHandler";
-import { X, Copy, Check, Download, FileCode, Archive, ExternalLink } from "lucide-react";
+import { X, Copy, Check, Download, FileCode, Archive } from "lucide-react";
 
 interface LatexModalProps {
   isOpen: boolean;
   onClose: () => void;
-  quiz: Quiz;
+  quiz: Cuestionario;
   initialMode?: "exam" | "solutions";
 }
 
@@ -38,7 +38,7 @@ export const LatexModal: React.FC<LatexModalProps> = ({
   };
 
   const handleDownloadTex = async () => {
-    const filename = `${quiz.header.title.replace(/[^a-zA-Z0-9_\-]/g, "_") || "evaluacion"}_${
+    const filename = `${quiz.encabezado.titulo.replace(/[^a-zA-Z0-9_\-]/g, "_") || "evaluacion"}_${
       mode === "solutions" ? "Solucionario" : "Examen"
     }.tex`;
     await saveFileWithDialog(filename, latexCode, "Archivo LaTeX (*.tex)", "tex");
@@ -48,7 +48,7 @@ export const LatexModal: React.FC<LatexModalProps> = ({
     setIsDownloadingZip(true);
     try {
       const zipBlob = await createLatexProjectZip(quiz, latexCode, mode);
-      const filename = `${quiz.header.title.replace(/[^a-zA-Z0-9_\-]/g, "_") || "evaluacion"}_Overleaf_Proyecto.zip`;
+      const filename = `${quiz.encabezado.titulo.replace(/[^a-zA-Z0-9_\-]/g, "_") || "evaluacion"}_Overleaf_Proyecto.zip`;
       const res = await saveFileWithDialog(
         filename,
         zipBlob,
@@ -71,7 +71,6 @@ export const LatexModal: React.FC<LatexModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-dark-850 border border-dark-700 w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in duration-150">
-        {/* Cabecera del modal */}
         <div className="px-6 py-4 border-b border-dark-700 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-800/50 flex items-center justify-center text-emerald-400">
@@ -86,7 +85,6 @@ export const LatexModal: React.FC<LatexModalProps> = ({
           </div>
 
           <div className="flex items-center space-x-2">
-            {/* Selector Examen vs Solucionario */}
             <div className="flex bg-dark-900 border border-dark-700 rounded-lg p-0.5 text-xs">
               <button
                 type="button"
@@ -123,7 +121,6 @@ export const LatexModal: React.FC<LatexModalProps> = ({
           </div>
         )}
 
-        {/* Banner de Overleaf con botón de ZIP */}
         <div className="px-6 py-3 bg-dark-900/70 border-b border-dark-750 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="text-slate-300">
             <span className="font-semibold text-emerald-400 block sm:inline">
@@ -142,7 +139,6 @@ export const LatexModal: React.FC<LatexModalProps> = ({
           </button>
         </div>
 
-        {/* Visor de código */}
         <div className="flex-1 p-6 overflow-hidden flex flex-col">
           <textarea
             readOnly
@@ -151,7 +147,6 @@ export const LatexModal: React.FC<LatexModalProps> = ({
           />
         </div>
 
-        {/* Pie del modal */}
         <div className="px-6 py-3.5 bg-dark-850 border-t border-dark-700 flex items-center justify-between shrink-0">
           <div className="text-xs text-slate-400">
             {latexCode.split("\n").length} líneas de código LaTeX generadas

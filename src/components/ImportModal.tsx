@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Question } from "../types/quiz";
 import { extractBankZip } from "../utils/zipHandler";
-import { X, Upload, FileText, Check, AlertCircle, PlusCircle, RefreshCw, Archive } from "lucide-react";
+import { ImportSourcePanel } from "./import/ImportSourcePanel";
+import { X, Upload, Check, AlertCircle, PlusCircle, RefreshCw } from "lucide-react";
 
 interface ImportModalProps {
   isOpen: boolean;
@@ -18,11 +19,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const [rawJson, setRawJson] = useState("");
   const [parsedQuestions, setParsedQuestions] = useState<Question[] | null>(null);
   const [fileDetails, setFileDetails] = useState<{ name: string; sizeKB: string; format: string } | null>(null);
-  const [importedImagesCount, setImportedImagesCount] = useState<number>(0);
   const [importMode, setImportMode] = useState<"append" | "replace">("append");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
 
   if (!isOpen) return null;
 
@@ -32,21 +31,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
       const parsed = JSON.parse(text);
       let list: Question[] = [];
 
-      if (Array.isArray(parsed)) {
-        list = parsed;
-      } else if (parsed && Array.isArray(parsed.questions)) {
-        list = parsed.questions;
-      } else {
-        throw new Error("El archivo no contiene una lista de preguntas válida.");
-      }
+      if (Array.isArray(parsed)) list = parsed;
+      else if (parsed && Array.isArray(parsed.questions)) list = parsed.questions;
+      else throw new Error("El archivo no contiene una lista de preguntas válida.");
 
-      if (list.length === 0) {
-        throw new Error("El archivo contiene una lista vacía de preguntas.");
-      }
+      if (list.length === 0) throw new Error("El archivo contiene una lista vacía de preguntas.");
 
       setParsedQuestions(list);
-      setImportedImagesCount(0);
-
       if (fileInfo) {
         setFileDetails({
           name: fileInfo.name,
@@ -54,10 +45,10 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           format: "JSON (Solo texto)",
         });
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       setParsedQuestions(null);
       setFileDetails(null);
-      setErrorMsg(e.message || "Formato JSON inválido.");
+      setErrorMsg(e instanceof Error ? e.message : "Formato JSON inválido.");
     }
   };
 
@@ -67,33 +58,26 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     setParsedQuestions(null);
     setFileDetails(null);
 
-    const isZip =
-      file.name.toLowerCase().endsWith(".zip") ||
-      file.type.includes("zip");
-
+    const isZip = file.name.toLowerCase().endsWith(".zip") || file.type.includes("zip");
     if (isZip) {
       try {
         const { questions, imagesCount } = await extractBankZip(file);
         setParsedQuestions(questions);
-        setImportedImagesCount(imagesCount);
         setFileDetails({
           name: file.name,
           sizeKB: (file.size / 1024).toFixed(1),
           format: `ZIP (${imagesCount} imágenes adjuntas)`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Error al procesar archivo ZIP:", err);
-        setErrorMsg(err.message || "No se pudo extraer el archivo ZIP.");
-        setParsedQuestions(null);
-        setFileDetails(null);
+        setErrorMsg(err instanceof Error ? err.message : "No se pudo extraer el archivo ZIP.");
       } finally {
         setIsProcessing(false);
       }
     } else {
-      // Archivo .json o similar
       const reader = new FileReader();
       reader.onload = (event) => {
-        const content = event.target?.result as string;
+        const content = (event.target?.result as string) || "";
         setRawJson(content);
         validateAndParseJson(content, { name: file.name, size: file.size });
         setIsProcessing(false);
@@ -103,38 +87,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         setIsProcessing(false);
       };
       reader.readAsText(file);
-    }
-  };
-
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      processSelectedFile(file);
-    }
-    e.target.value = "";
-  };
-
-  // Soporte Drag and Drop nativo
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      processSelectedFile(file);
     }
   };
 
@@ -163,7 +115,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-dark-850 border border-dark-700 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in duration-150">
-        {/* Cabecera del modal */}
         <div className="px-6 py-4 border-b border-dark-700 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 rounded-lg bg-brand-950/70 border border-brand-800/60 flex items-center justify-center text-brand-400">
@@ -184,86 +135,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           </button>
         </div>
 
-        {/* Pestañas de método */}
-        <div className="px-6 pt-4 flex items-center space-x-2 border-b border-dark-750">
-          <button
-            onClick={() => setTab("file")}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
-              tab === "file"
-                ? "border-brand-500 text-brand-400"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Archive className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Seleccionar o Arrastrar Archivo</span>
-          </button>
-          <button
-            onClick={() => setTab("paste")}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
-              tab === "paste"
-                ? "border-brand-500 text-brand-400"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Pegar Texto JSON Directo</span>
-          </button>
-        </div>
-
-        {/* Contenido */}
         <div className="p-6 space-y-4 flex-1 overflow-y-auto">
-          {tab === "file" ? (
-            <div>
-              <label
-                htmlFor="importFileInput"
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
-                  isDragging
-                    ? "border-brand-400 bg-brand-950/40 scale-[1.01]"
-                    : "border-dark-700 hover:border-brand-500 bg-dark-900/40 hover:bg-dark-900/70"
-                }`}
-              >
-                <div className="w-12 h-12 rounded-xl bg-brand-600/10 text-brand-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <Upload className="w-6 h-6" />
-                </div>
-                <p className="text-sm font-semibold text-slate-200">
-                  {isProcessing
-                    ? "Procesando archivo..."
-                    : isDragging
-                    ? "¡Suelta tu archivo aquí!"
-                    : "Haz clic para buscar o arrastra tu archivo aquí"}
-                </p>
-                <p className="text-xs text-slate-400 mt-1">
-                  Formatos admitidos: <strong>.json</strong> (texto) y <strong>.zip</strong> (banco completo con imágenes)
-                </p>
-                <input
-                  id="importFileInput"
-                  type="file"
-                  accept=".json,.zip,application/json,application/zip,application/x-zip-compressed,text/plain"
-                  onChange={handleFileInputChange}
-                  className="hidden"
-                  disabled={isProcessing}
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-slate-300">
-                Pega el código JSON de tu respaldo:
-              </label>
-              <textarea
-                rows={6}
-                value={rawJson}
-                onChange={(e) => handlePasteChange(e.target.value)}
-                placeholder='[ { "id": "...", "prompt": "...", "options": [...] } ]'
-                className="w-full bg-dark-900 border border-dark-700 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-brand-500"
-              />
-            </div>
-          )}
+          <ImportSourcePanel
+            tab={tab}
+            onTabChange={setTab}
+            rawJson={rawJson}
+            onPasteChange={handlePasteChange}
+            onFileSelected={processSelectedFile}
+            isProcessing={isProcessing}
+          />
 
-          {/* Estado de error */}
           {errorMsg && (
             <div className="p-3 bg-rose-950/40 border border-rose-800/60 rounded-xl text-xs text-rose-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
@@ -271,7 +152,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             </div>
           )}
 
-          {/* Tarjeta de Resumen con Detalles (Preguntas, Peso, Formato y Opciones) */}
           {parsedQuestions && (
             <div className="space-y-3 animate-in fade-in">
               {fileDetails && (
@@ -297,7 +177,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </div>
               )}
 
-              {/* Opciones de Integración al Banco */}
               <div className="p-4 bg-emerald-950/30 border border-emerald-800/50 rounded-xl space-y-3">
                 <div className="flex items-center gap-2 font-semibold text-emerald-300 text-xs">
                   <Check className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -362,7 +241,6 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           )}
         </div>
 
-        {/* Pie del modal */}
         <div className="px-6 py-3.5 bg-dark-850 border-t border-dark-700 flex items-center justify-between shrink-0">
           <button
             onClick={onClose}

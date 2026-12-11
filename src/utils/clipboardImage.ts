@@ -1,68 +1,58 @@
 import { saveImage, fileToDataUrl } from "./imageStore";
 import { buildImageMarkdown } from "./imageSize";
 
-/**
- * Procesa un archivo de imagen, lo guarda en el almacén de BPMIM (disco + indexedDB)
- * y devuelve la etiqueta Markdown con el tamaño seleccionado: ![alt|50%](imagenes/archivo.png)
- */
 export async function processAndSaveImage(
-  file: File | Blob,
-  customName?: string,
-  widthPercent: number = 50
+  archivo: File | Blob,
+  nombrePersonalizado?: string,
+  anchoPorcentaje: number = 50
 ): Promise<{ markdownTag: string; path: string }> {
-  const dataUrl = await fileToDataUrl(file);
-  const ext = (file as File).name?.split(".").pop() || "png";
-  const timestamp = Date.now();
-  const filename = customName
-    ? `${customName}.${ext}`
-    : `img_${timestamp}.${ext}`;
+  const dataUrl = await fileToDataUrl(archivo);
+  const extension = (archivo as File).name?.split(".").pop() || "png";
+  const marcaTiempo = Date.now();
+  const nombreArchivo = nombrePersonalizado
+    ? `${nombrePersonalizado}.${extension}`
+    : `img_${marcaTiempo}.${extension}`;
 
-  const relativePath = await saveImage(filename, dataUrl);
-  const altText = `Figura_${timestamp.toString().slice(-4)}`;
-  const markdownTag = buildImageMarkdown(altText, relativePath, widthPercent);
+  const rutaRelativa = await saveImage(nombreArchivo, dataUrl);
+  const textoAlt = `Figura_${marcaTiempo.toString().slice(-4)}`;
+  const etiquetaMarkdown = buildImageMarkdown(textoAlt, rutaRelativa, anchoPorcentaje);
 
-  return { markdownTag, path: relativePath };
+  return { markdownTag: etiquetaMarkdown, path: rutaRelativa };
 }
 
-/**
- * Intercepta eventos de pegado (Ctrl+V) en áreas de texto o inputs.
- * Si contiene una imagen, la guarda en BPMIM y añade la etiqueta Markdown con su tamaño.
- */
 export function handleClipboardImage(
-  event: React.ClipboardEvent<HTMLTextAreaElement>,
-  currentText: string,
-  setText: (newText: string) => void,
-  onImageInserted?: (info: string) => void,
-  widthPercent: number = 50
+  evento: React.ClipboardEvent<HTMLTextAreaElement>,
+  textoActual: string,
+  establecerTexto: (nuevoTexto: string) => void,
+  alInsertarImagen?: (info: string) => void,
+  anchoPorcentaje: number = 50
 ): boolean {
-  const items = event.clipboardData?.items;
-  if (!items) return false;
+  const elementos = evento.clipboardData?.items;
+  if (!elementos) return false;
 
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    if (item.type.indexOf("image") !== -1) {
-      event.preventDefault();
-      const blob = item.getAsFile();
+  for (let i = 0; i < elementos.length; i++) {
+    const elemento = elementos[i];
+    if (elemento.type.indexOf("image") !== -1) {
+      evento.preventDefault();
+      const blob = elemento.getAsFile();
       if (!blob) return false;
 
-      processAndSaveImage(blob, undefined, widthPercent)
+      processAndSaveImage(blob, undefined, anchoPorcentaje)
         .then(({ markdownTag, path }) => {
-          const textarea = event.target as HTMLTextAreaElement;
-          const start = textarea.selectionStart || currentText.length;
-          const end = textarea.selectionEnd || currentText.length;
+          const areaTexto = evento.target as HTMLTextAreaElement;
+          const inicio = areaTexto.selectionStart || textoActual.length;
+          const fin = areaTexto.selectionEnd || textoActual.length;
 
-          const updatedText =
-            currentText.substring(0, start) +
-            markdownTag +
-            currentText.substring(end);
-          setText(updatedText);
+          const textoActualizado =
+            textoActual.substring(0, inicio) + markdownTag + textoActual.substring(fin);
+          establecerTexto(textoActualizado);
 
-          if (onImageInserted) {
-            onImageInserted(`Imagen agregada al banco (${widthPercent}%): ${path}`);
+          if (alInsertarImagen) {
+            alInsertarImagen(`Imagen agregada al banco (${anchoPorcentaje}%): ${path}`);
           }
         })
-        .catch((err) => {
-          console.error("Error al procesar imagen del portapapeles:", err);
+        .catch((error) => {
+          console.error("Error al procesar imagen del portapapeles:", error);
         });
 
       return true;

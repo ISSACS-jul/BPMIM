@@ -1,14 +1,15 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Quiz } from "../types/quiz";
+import { Cuestionario } from "../types/quiz";
+import { getQuestionPlainText } from "../utils/blockRenderer";
 import { X, Filter, CheckSquare, Square, FileCode, FileText, Globe, Printer } from "lucide-react";
 
 interface SelectiveExportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  quiz: Quiz;
-  onExportLatex: (filteredQuiz: Quiz) => void;
-  onExportWord: (filteredQuiz: Quiz) => void;
-  onExportHtml: (filteredQuiz: Quiz) => void;
+  quiz: Cuestionario;
+  onExportLatex: (filteredQuiz: Cuestionario) => void;
+  onExportWord: (filteredQuiz: Cuestionario) => void;
+  onExportHtml: (filteredQuiz: Cuestionario) => void;
   onExportPdf: () => void;
 }
 
@@ -27,26 +28,26 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedInstanceIds(new Set(quiz.items.map((it) => it.instanceId)));
+      setSelectedInstanceIds(new Set(quiz.elementos.map((it) => it.idInstancia)));
       setSelectedTags([]);
     }
-  }, [isOpen, quiz.items]);
+  }, [isOpen, quiz.elementos]);
 
   const allTags = useMemo(() => {
     const s = new Set<string>();
-    quiz.items.forEach((it) => it.question.tags?.forEach((t) => s.add(t)));
+    quiz.elementos.forEach((it) => it.pregunta.etiquetas?.forEach((t) => s.add(t)));
     return Array.from(s);
-  }, [quiz.items]);
+  }, [quiz.elementos]);
 
   const filteredItems = useMemo(() => {
     if (filterMode === "tags") {
       if (selectedTags.length === 0) return [];
-      return quiz.items.filter((it) =>
-        it.question.tags?.some((t) => selectedTags.includes(t))
+      return quiz.elementos.filter((it) =>
+        it.pregunta.etiquetas?.some((t) => selectedTags.includes(t))
       );
     }
-    return quiz.items.filter((it) => selectedInstanceIds.has(it.instanceId));
-  }, [quiz.items, filterMode, selectedTags, selectedInstanceIds]);
+    return quiz.elementos.filter((it) => selectedInstanceIds.has(it.idInstancia));
+  }, [quiz.elementos, filterMode, selectedTags, selectedInstanceIds]);
 
   if (!isOpen) return null;
 
@@ -65,9 +66,9 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
     });
   };
 
-  const buildFilteredQuiz = (): Quiz => ({
+  const buildFilteredQuiz = (): Cuestionario => ({
     ...quiz,
-    items: filteredItems,
+    elementos: filteredItems,
   });
 
   return (
@@ -121,7 +122,7 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
               </button>
             </div>
             <span className="text-xs font-semibold text-sky-400">
-              {filteredItems.length} de {quiz.items.length} incluidas
+              {filteredItems.length} de {quiz.elementos.length} incluidas
             </span>
           </div>
 
@@ -153,13 +154,14 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
             </div>
           ) : (
             <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
-              {quiz.items.map((it, idx) => {
-                const checked = selectedInstanceIds.has(it.instanceId);
+              {quiz.elementos.map((it, idx) => {
+                const checked = selectedInstanceIds.has(it.idInstancia);
+                const resumen = it.pregunta.enunciado || getQuestionPlainText(it.pregunta);
                 return (
                   <button
-                    key={it.instanceId}
+                    key={it.idInstancia}
                     type="button"
-                    onClick={() => toggleItem(it.instanceId)}
+                    onClick={() => toggleItem(it.idInstancia)}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left text-xs transition-colors ${
                       checked
                         ? "bg-sky-500/15 border-sky-500/50 text-slate-100"
@@ -175,10 +177,10 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
                       #{idx + 1}
                     </span>
                     <span className="truncate flex-1">
-                      {it.question.prompt.replace(/\n/g, " ").slice(0, 75)}
+                      {resumen.replace(/\n/g, " ").slice(0, 75)}
                     </span>
                     <span className="text-[10px] text-slate-400 shrink-0">
-                      {it.question.topic}
+                      {it.pregunta.tema}
                     </span>
                   </button>
                 );
@@ -186,7 +188,6 @@ export const SelectiveExportModal: React.FC<SelectiveExportModalProps> = ({
             </div>
           )}
 
-          {/* Botones de formato de exportación */}
           <div className="pt-2 border-t border-slate-750 space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
               Exportar selección como:

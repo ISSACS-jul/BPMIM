@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { Question, Quiz } from "../types/quiz";
+import { Pregunta, Cuestionario } from "../types/quiz";
 import { getAllStoredImages, saveMultipleImages, dataUrlToBlob, fileToDataUrl } from "./imageStore";
 
 /**
@@ -7,24 +7,18 @@ import { getAllStoredImages, saveMultipleImages, dataUrlToBlob, fileToDataUrl } 
  * - preguntas.json
  * - imagenes/ (todos los archivos de imagen adjuntos referenciados)
  */
-export async function createBankZip(questions: Question[]): Promise<Blob> {
+export async function createBankZip(questions: Pregunta[]): Promise<Blob> {
   const zip = new JSZip();
 
-  // 1. Guardar el archivo JSON principal
   const jsonContent = JSON.stringify(questions, null, 2);
   zip.file("preguntas.json", jsonContent);
 
-  // 2. Obtener todas las imágenes locales almacenadas
   const storedImages = await getAllStoredImages();
-
-  // Detectar cuáles imágenes están realmente en uso en las preguntas
   const questionsText = JSON.stringify(questions);
   const imgFolder = zip.folder("imagenes");
 
   if (imgFolder) {
     for (const img of storedImages) {
-      // Si la imagen está en el almacén, la adjuntamos si se menciona en el JSON
-      // o si es un respaldo completo del usuario
       const isMentioned =
         questionsText.includes(img.name) ||
         questionsText.includes(`imagenes/${img.name}`) ||
@@ -55,13 +49,11 @@ export async function createBankZip(questions: Question[]): Promise<Blob> {
  */
 export async function extractBankZip(
   file: File | Blob
-): Promise<{ questions: Question[]; imagesCount: number }> {
+): Promise<{ questions: Pregunta[]; imagesCount: number }> {
   const zip = await JSZip.loadAsync(file);
 
-  // 1. Localizar el archivo JSON con las preguntas
   let jsonFile = zip.file("preguntas.json");
   if (!jsonFile) {
-    // Buscar cualquier archivo .json en la raíz
     const jsonNames = Object.keys(zip.files).filter(
       (name) => name.endsWith(".json") && !name.includes("/")
     );
@@ -77,7 +69,7 @@ export async function extractBankZip(
   const jsonText = await jsonFile.async("string");
   const parsed = JSON.parse(jsonText);
 
-  let questions: Question[] = [];
+  let questions: Pregunta[] = [];
   if (Array.isArray(parsed)) {
     questions = parsed;
   } else if (parsed && Array.isArray(parsed.questions)) {
@@ -86,13 +78,11 @@ export async function extractBankZip(
     throw new Error("El archivo JSON del ZIP no contiene un arreglo de preguntas válido.");
   }
 
-  // 2. Extraer y almacenar imágenes
   const imagesToStore: { name: string; dataUrl: string }[] = [];
 
   for (const [relativePath, zipEntry] of Object.entries(zip.files)) {
     if (zipEntry.dir) continue;
 
-    // Aceptar imágenes en imagenes/, images/ o cualquier extensión gráfica
     const isImage = /\.(png|jpe?g|webp|gif|svg)$/i.test(relativePath);
     if (isImage) {
       try {
@@ -119,7 +109,7 @@ export async function extractBankZip(
  * - carpeta imagenes/ con todas las imágenes referenciadas en el examen
  */
 export async function createLatexProjectZip(
-  quiz: Quiz,
+  quiz: Cuestionario,
   latexCode: string,
   mode: "exam" | "solutions" = "exam"
 ): Promise<Blob> {
@@ -128,8 +118,7 @@ export async function createLatexProjectZip(
   const texFilename = mode === "solutions" ? "solucionario.tex" : "examen.tex";
   zip.file(texFilename, latexCode);
 
-  // Buscar todas las imágenes vinculadas a las preguntas de este examen
-  const quizQuestions = quiz.items.map((it) => it.question);
+  const quizQuestions = (quiz.elementos || []).map((it) => it.pregunta);
   const quizText = JSON.stringify(quizQuestions);
 
   const storedImages = await getAllStoredImages();

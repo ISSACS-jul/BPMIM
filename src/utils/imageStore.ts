@@ -252,5 +252,5 @@ export function dataUrlToBlob(dataUrl: string): Blob {
     }
     byteArrays.push(new Uint8Array(byteNumbers));
   }
-  return new Blob(byteArrays, { type: contentType });
+  return new Blob(byteArrays as BlobPart[], { type: contentType });
 }

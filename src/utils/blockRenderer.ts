@@ -1,176 +1,162 @@
 import katex from "katex";
-import { ContentBlock, Question } from "../types/quiz";
+import { BloqueContenido, CeldaTabla, Pregunta } from "../types/quiz";
 import { getImageSync } from "./imageStore";
 
-/**
- * Escapa caracteres HTML básicos para evitar inyección en texto plano.
- */
-function escapeHtml(str: string): string {
-  return (str || "")
+function escaparHtml(cadena: string): string {
+  return (cadena || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
 
-/**
- * Renderiza texto con formato ligero (negritas **...**, cursivas *...*, saltos de línea),
- * fórmulas inline $...$ y huecos {{respuesta}}.
- */
 export function renderInlineRichText(
-  text: string,
-  options: { showBlankAnswers?: boolean } = {}
+  texto: string,
+  opciones: { mostrarRespuestasHuecos?: boolean; showBlankAnswers?: boolean } = {}
 ): string {
-  if (!text) return "";
+  if (!texto) return "";
+  const mostrarRespuestas =
+    opciones.mostrarRespuestasHuecos ?? opciones.showBlankAnswers ?? false;
 
-  // 1. Extraer fórmulas inline $...$
-  const mathTokens: string[] = [];
-  let safe = text.replace(/(?<!\\)\$([^\$\n]+?)\$/g, (_, math) => {
+  const tokensMatematicos: string[] = [];
+  let seguro = texto.replace(/(?<!\\)\$([^\$\n]+?)\$/g, (_, formula) => {
     try {
-      const rendered = katex.renderToString(math.trim(), {
+      const renderizado = katex.renderToString(formula.trim(), {
         displayMode: false,
         throwOnError: false,
       });
-      mathTokens.push(rendered);
-      return `%%MATH_I_${mathTokens.length - 1}%%`;
+      tokensMatematicos.push(renderizado);
+      return `%%MATH_I_${tokensMatematicos.length - 1}%%`;
     } catch {
-      return `$${math}$`;
+      return `$${formula}$`;
     }
   });
 
-  // 2. Extraer huecos {{respuesta}}
-  const blankTokens: string[] = [];
-  safe = safe.replace(/\{\{([^}]+?)\}\}/g, (_, ans) => {
-    const clean = escapeHtml(ans.trim());
-    if (options.showBlankAnswers) {
-      blankTokens.push(
-        `<span class="inline-block px-2 py-0.5 mx-0.5 rounded bg-emerald-600/20 border border-emerald-500/50 text-emerald-400 font-semibold text-[0.92em]">${clean}</span>`
+  const tokensHuecos: string[] = [];
+  seguro = seguro.replace(/\{\{([^}]+?)\}\}/g, (_, respuesta) => {
+    const limpio = escaparHtml(respuesta.trim());
+    if (mostrarRespuestas) {
+      tokensHuecos.push(
+        `<span class="inline-block px-2 py-0.5 mx-0.5 rounded bg-emerald-600/20 border border-emerald-500/50 text-emerald-400 font-semibold text-[0.92em]">${limpio}</span>`
       );
     } else {
-      const minW = Math.max(5, Math.min(16, clean.length + 2));
-      blankTokens.push(
-        `<span class="inline-block border-b-2 border-sky-400/70 bg-sky-500/10 rounded-t px-1.5 mx-0.5 text-transparent select-none" style="min-width:${minW}ch;">${clean}</span>`
+      const anchoMin = Math.max(5, Math.min(16, limpio.length + 2));
+      tokensHuecos.push(
+        `<span class="inline-block border-b-2 border-sky-400/70 bg-sky-500/10 rounded-t px-1.5 mx-0.5 text-transparent select-none" style="min-width:${anchoMin}ch;">${limpio}</span>`
       );
     }
-    return `%%BLANK_I_${blankTokens.length - 1}%%`;
+    return `%%BLANK_I_${tokensHuecos.length - 1}%%`;
   });
 
-  // 3. Escapar HTML restante y aplicar negrita/cursiva simples + saltos de línea
-  let html = escapeHtml(safe)
+  let html = escaparHtml(seguro)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/\n/g, "<br/>");
 
-  // 4. Restaurar tokens
-  html = html.replace(/%%MATH_I_(\d+)%%/g, (_, idx) => mathTokens[Number(idx)] || "");
-  html = html.replace(/%%BLANK_I_(\d+)%%/g, (_, idx) => blankTokens[Number(idx)] || "");
+  html = html.replace(
+    /%%MATH_I_(\d+)%%/g,
+    (_, indice) => tokensMatematicos[Number(indice)] || ""
+  );
+  html = html.replace(
+    /%%BLANK_I_(\d+)%%/g,
+    (_, indice) => tokensHuecos[Number(indice)] || ""
+  );
 
   return html;
 }
 
-/**
- * Extrae el texto plano buscable de todos los bloques de una pregunta.
- */
-export function getQuestionPlainText(q: Question): string {
-  if (q.blocks && q.blocks.length > 0) {
-    return q.blocks
-      .map((b) => {
-        if (b.type === "text") return b.text;
-        if (b.type === "math") return b.latex;
-        if (b.type === "image") return b.caption || "";
-        if (b.type === "table") {
-          return b.rows.map((r) => r.map((c) => c.text).join(" ")).join(" ");
+export function getQuestionPlainText(pregunta: Pregunta): string {
+  if (pregunta.bloques && pregunta.bloques.length > 0) {
+    return pregunta.bloques
+      .map((bloque) => {
+        if (bloque.tipo === "text") return bloque.texto;
+        if (bloque.tipo === "math") return bloque.latex;
+        if (bloque.tipo === "image") return bloque.leyenda || "";
+        if (bloque.tipo === "table") {
+          return bloque.filas.map((fila) => fila.map((celda) => celda.texto).join(" ")).join(" ");
         }
-        if (b.type === "video") return b.video.caption || b.video.url;
+        if (bloque.tipo === "video") return bloque.video.leyenda || bloque.video.url;
         return "";
       })
       .filter(Boolean)
       .join(" ");
   }
-  return q.prompt || "";
+  return pregunta.enunciado || "";
 }
 
-/**
- * Migra una pregunta antigua (que usaba solo `prompt` en Markdown) al modelo de bloques
- * para garantizar 100% de compatibilidad con datos guardados en localStorage.
- */
-export function ensureQuestionBlocks(q: Question): Question {
-  const modality =
-    q.modality ||
-    (q.type === "video_quiz" || (q.videos && q.videos.length > 0)
+export function ensureQuestionBlocks(pregunta: Pregunta): Pregunta {
+  const modalidad =
+    pregunta.modalidad ||
+    (pregunta.tipo === "video_quiz" || (pregunta.videos && pregunta.videos.length > 0)
       ? "digital"
       : "printable");
 
-  if (q.blocks && q.blocks.length > 0) {
-    return { ...q, modality };
+  if (pregunta.bloques && pregunta.bloques.length > 0) {
+    return { ...pregunta, modalidad };
   }
 
-  const blocks: ContentBlock[] = [];
-  const raw = q.prompt || "";
+  const bloques: BloqueContenido[] = [];
+  const textoCrudo = pregunta.enunciado || "";
 
-  if (raw.trim()) {
-    // Separar bloques $$...$$ o imágenes ![...](...) simples si existen
-    const parts = raw.split(/(\$\$[\s\S]+?\$\$|!\[.*?\]\([^)\s]+\))/g);
-    parts.forEach((part, idx) => {
-      const trimmed = part.trim();
-      if (!trimmed) return;
+  if (textoCrudo.trim()) {
+    const fragmentos = textoCrudo.split(/(\$\$[\s\S]+?\$\$|!\[.*?\]\([^)\s]+\))/g);
+    fragmentos.forEach((fragmento, indice) => {
+      const limpio = fragmento.trim();
+      if (!limpio) return;
 
-      if (trimmed.startsWith("$$") && trimmed.endsWith("$$")) {
-        blocks.push({
-          id: `blk-m-${idx}-${Date.now()}`,
-          type: "math",
-          latex: trimmed.slice(2, -2).trim(),
+      if (limpio.startsWith("$$") && limpio.endsWith("$$")) {
+        bloques.push({
+          id: `blk-m-${indice}-${Date.now()}`,
+          tipo: "math",
+          latex: limpio.slice(2, -2).trim(),
         });
-      } else if (trimmed.startsWith("![")) {
-        const match = trimmed.match(/^!\[(.*?)\]\(([^)\s]+)\)$/);
-        if (match) {
-          const rawAlt = match[1] || "";
-          const src = match[2] || "";
-          const pipeIdx = rawAlt.lastIndexOf("|");
-          let widthPercent = 50;
-          let caption = rawAlt;
-          if (pipeIdx !== -1) {
-            caption = rawAlt.slice(0, pipeIdx);
-            const n = parseInt(rawAlt.slice(pipeIdx + 1).replace("%", ""), 10);
-            if (!isNaN(n) && n > 0) widthPercent = n;
+      } else if (limpio.startsWith("![")) {
+        const coincidencia = limpio.match(/^!\[(.*?)\]\(([^)\s]+)\)$/);
+        if (coincidencia) {
+          const altCrudo = coincidencia[1] || "";
+          const src = coincidencia[2] || "";
+          const indicePipe = altCrudo.lastIndexOf("|");
+          let anchoPorcentaje = 50;
+          let leyenda = altCrudo;
+          if (indicePipe !== -1) {
+            leyenda = altCrudo.slice(0, indicePipe);
+            const valor = parseInt(altCrudo.slice(indicePipe + 1).replace("%", ""), 10);
+            if (!isNaN(valor) && valor > 0) anchoPorcentaje = valor;
           }
-          blocks.push({
-            id: `blk-i-${idx}-${Date.now()}`,
-            type: "image",
+          bloques.push({
+            id: `blk-i-${indice}-${Date.now()}`,
+            tipo: "image",
             src,
-            widthPercent,
-            caption: caption || undefined,
+            anchoPorcentaje,
+            leyenda: leyenda || undefined,
           });
         }
       } else {
-        blocks.push({
-          id: `blk-t-${idx}-${Date.now()}`,
-          type: "text",
-          text: trimmed,
+        bloques.push({
+          id: `blk-t-${indice}-${Date.now()}`,
+          tipo: "text",
+          texto: limpio,
         });
       }
     });
   }
 
-  if (q.videos && q.videos.length > 0) {
-    q.videos.forEach((v, idx) => {
-      blocks.push({
-        id: `blk-v-${idx}-${Date.now()}`,
-        type: "video",
-        video: v,
+  if (pregunta.videos && pregunta.videos.length > 0) {
+    pregunta.videos.forEach((video, indice) => {
+      bloques.push({
+        id: `blk-v-${indice}-${Date.now()}`,
+        tipo: "video",
+        video,
       });
     });
   }
 
   return {
-    ...q,
-    modality,
-    blocks,
+    ...pregunta,
+    modalidad,
+    bloques,
   };
 }
 
-/**
- * Resuelve la URL real de una imagen (disco/IndexedDB o dataURL).
- */
 export function resolveBlockImageSrc(src: string): string {
   if (!src) return "";
   if (src.startsWith("imagenes/") || src.startsWith("images/")) {
@@ -179,49 +165,50 @@ export function resolveBlockImageSrc(src: string): string {
   return src;
 }
 
-/**
- * Convierte bloques estructurados en una representación Markdown/LaTeX limpia para los exportadores.
- */
 export function blocksToExportText(
-  blocks: ContentBlock[],
-  options: { showBlankAnswers?: boolean } = {}
+  bloques: BloqueContenido[],
+  opciones: { mostrarRespuestasHuecos?: boolean; showBlankAnswers?: boolean } = {}
 ): string {
-  if (!blocks || blocks.length === 0) return "";
-  return blocks
-    .map((b) => {
-      if (b.type === "text") {
-        return b.text.replace(/\{\{([^}]+?)\}\}/g, (_, ans) =>
-          options.showBlankAnswers ? `**${ans.trim()}**` : "________"
+  if (!bloques || bloques.length === 0) return "";
+  const mostrarRespuestas =
+    opciones.mostrarRespuestasHuecos ?? opciones.showBlankAnswers ?? false;
+
+  return bloques
+    .map((bloque) => {
+      if (bloque.tipo === "text") {
+        return bloque.texto.replace(/\{\{([^}]+?)\}\}/g, (_, respuesta) =>
+          mostrarRespuestas ? `**${respuesta.trim()}**` : "________"
         );
       }
-      if (b.type === "math") {
-        return `$$${b.latex}$$`;
+      if (bloque.tipo === "math") {
+        return `$$${bloque.latex}$$`;
       }
-      if (b.type === "image") {
-        return `![${b.caption || "imagen"}|${b.widthPercent || 50}%](${b.src})`;
+      if (bloque.tipo === "image") {
+        return `![${bloque.leyenda || "imagen"}|${bloque.anchoPorcentaje || 50}%](${bloque.src})`;
       }
-      if (b.type === "table") {
-        if (!b.rows || b.rows.length === 0) return "";
-        const formatCell = (c: { text: string; isBlank?: boolean }) => {
-          if (c.isBlank) {
-            return options.showBlankAnswers ? `**${c.text || "—"}**` : "________";
+      if (bloque.tipo === "table") {
+        if (!bloque.filas || bloque.filas.length === 0) return "";
+        const formatearCelda = (celda: CeldaTabla) => {
+          if (celda.esHueco) {
+            return mostrarRespuestas ? `**${celda.texto || "—"}**` : "________";
           }
-          return c.text || " ";
+          return celda.texto || " ";
         };
-        const header = `| ${b.rows[0].map(formatCell).join(" | ")} |`;
-        const sep = `| ${b.rows[0].map(() => "---").join(" | ")} |`;
-        const body = b.rows
+        const encabezado = `| ${bloque.filas[0].map(formatearCelda).join(" | ")} |`;
+        const separador = `| ${bloque.filas[0].map(() => "---").join(" | ")} |`;
+        const cuerpo = bloque.filas
           .slice(1)
-          .map((r) => `| ${r.map(formatCell).join(" | ")} |`)
+          .map((fila) => `| ${fila.map(formatearCelda).join(" | ")} |`)
           .join("\n");
-        return `${header}\n${sep}\n${body}`;
+        return `${encabezado}\n${separador}\n${cuerpo}`;
       }
-      if (b.type === "video") {
-        return `📺 **Video${b.video.caption ? `: ${b.video.caption}` : ""}**: ${b.video.url}`;
+      if (bloque.tipo === "video") {
+        return `📺 **Video${bloque.video.leyenda ? `: ${bloque.video.leyenda}` : ""}**: ${
+          bloque.video.url
+        }`;
       }
       return "";
     })
     .filter(Boolean)
     .join("\n\n");
 }
-

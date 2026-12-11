@@ -1,11 +1,11 @@
 import React from "react";
 import katex from "katex";
-import { ContentBlock } from "../types/quiz";
+import { BloqueContenido } from "../types/quiz";
 import { renderInlineRichText, resolveBlockImageSrc } from "../utils/blockRenderer";
 import { VideoEmbedList } from "./VideoEmbedList";
 
 interface BlocksViewProps {
-  blocks: ContentBlock[];
+  blocks: BloqueContenido[];
   showBlankAnswers?: boolean;
   compact?: boolean;
 }
@@ -20,19 +20,19 @@ export const BlocksView: React.FC<BlocksViewProps> = ({
   return (
     <div className={compact ? "space-y-2" : "space-y-3"}>
       {blocks.map((block) => {
-        if (block.type === "text") {
+        if (block.tipo === "text") {
           return (
             <div
               key={block.id}
               className="text-xs leading-relaxed text-slate-200 break-words"
               dangerouslySetInnerHTML={{
-                __html: renderInlineRichText(block.text, { showBlankAnswers }),
+                __html: renderInlineRichText(block.texto, { showBlankAnswers }),
               }}
             />
           );
         }
 
-        if (block.type === "math") {
+        if (block.tipo === "math") {
           let html = block.latex;
           try {
             html = katex.renderToString(block.latex || "\\square", {
@@ -49,34 +49,34 @@ export const BlocksView: React.FC<BlocksViewProps> = ({
           );
         }
 
-        if (block.type === "image") {
+        if (block.tipo === "image") {
           const resolved = resolveBlockImageSrc(block.src);
           return (
             <div key={block.id} className="my-2 flex flex-col items-center">
               <img
                 src={resolved}
-                alt={block.caption || "Imagen de pregunta"}
-                style={{ maxWidth: `${block.widthPercent || 50}%` }}
+                alt={block.leyenda || "Imagen de pregunta"}
+                style={{ maxWidth: `${block.anchoPorcentaje || 50}%` }}
                 className={`rounded-lg border border-slate-700 object-contain ${
                   compact ? "max-h-48" : "max-h-80"
                 }`}
               />
-              {block.caption && (
+              {block.leyenda && (
                 <span className="text-[10px] text-slate-400 italic mt-1">
-                  {block.caption}
+                  {block.leyenda}
                 </span>
               )}
             </div>
           );
         }
 
-        if (block.type === "table") {
-          const hasHeader = block.hasHeader !== false;
+        if (block.tipo === "table") {
+          const hasHeader = block.tieneEncabezado !== false;
           return (
             <div key={block.id} className="overflow-x-auto my-2">
               <table className="w-full border-collapse text-xs rounded-lg overflow-hidden border border-slate-700">
                 <tbody>
-                  {block.rows.map((row, rIdx) => {
+                  {block.filas.map((row, rIdx) => {
                     const isHeaderRow = hasHeader && rIdx === 0;
                     return (
                       <tr key={rIdx}>
@@ -91,20 +91,20 @@ export const BlocksView: React.FC<BlocksViewProps> = ({
                                   : "bg-slate-900/50 text-slate-200"
                               }`}
                             >
-                              {cell.isBlank ? (
+                              {cell.esHueco ? (
                                 showBlankAnswers ? (
                                   <span className="inline-block px-2 py-0.5 rounded bg-emerald-600/20 border border-emerald-500/50 text-emerald-400 font-semibold">
-                                    {cell.text || "—"}
+                                    {cell.texto || "—"}
                                   </span>
                                 ) : (
                                   <span className="inline-block min-w-[6ch] border-b-2 border-sky-400/70 bg-sky-500/10 rounded-t px-1 text-transparent select-none">
-                                    {cell.text || "____"}
+                                    {cell.texto || "____"}
                                   </span>
                                 )
                               ) : (
                                 <span
                                   dangerouslySetInnerHTML={{
-                                    __html: renderInlineRichText(cell.text, { showBlankAnswers }),
+                                    __html: renderInlineRichText(cell.texto, { showBlankAnswers }),
                                   }}
                                 />
                               )}
@@ -120,7 +120,7 @@ export const BlocksView: React.FC<BlocksViewProps> = ({
           );
         }
 
-        if (block.type === "video") {
+        if (block.tipo === "video") {
           return <VideoEmbedList key={block.id} videos={[block.video]} compact={compact} />;
         }
 
